@@ -12,14 +12,14 @@
   },
   "python": {
     "implementation": "cpython",
-    "version": "3.14.8",
+    "version": "3.14.11",
     "major_minor": "3.14"
   },
   "archive": {
-    "filename": "python-3.14.8-aarch64-linux-android.tar.gz",
-    "url": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-aarch64-linux-android.tar.gz",
-    "size_bytes": 22915536,
-    "sha256": "11324313957da3736f44e90257304d288864321a4dd376ed0cc35a54eacf9a33"
+    "filename": "python-3.14.11-aarch64-linux-android.tar.gz",
+    "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz",
+    "size_bytes": 22998098,
+    "sha256": "7d4ee7897a964d7045a4f0938d19491583a5e747165d69ad25dfa038189e8ab4"
   },
   "producer": {
     "cpython": "Python.org / CPython Android release tooling",
