@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 INDEX = "https://www.python.org/ftp/python/"
@@ -42,6 +43,31 @@ class Component:
     # A token android.py puts in a filename and build.sh takes as an argument,
     # not a quantity. The locks record it as a string and so does this.
     build: str
+
+    def sources(self) -> list[dict[str, str]]:
+        """Source archives used by the pinned BeeWare recipes, in lookup order."""
+        name, version = self.name, self.version
+        filename = f"{name}-{version}.tar.gz"
+        if name == "sqlite":
+            major, minor, patch = map(int, version.split("."))
+            filename = f"sqlite-autoconf-{major}{minor:02}{patch:02}00.tar.gz"
+            # SQLite files releases by year. The recipe searches back to 2022.
+            bases = [
+                f"https://www.sqlite.org/{year}"
+                for year in range(date.today().year, 2021, -1)
+            ]
+        elif name == "bzip2":
+            bases = ["https://sourceware.org/pub/bzip2"]
+        else:
+            repositories = {
+                "libffi": "libffi/libffi",
+                "openssl": "openssl/openssl",
+                "xz": "tukaani-project/xz",
+                "zstd": "facebook/zstd",
+            }
+            tag = f"openssl-{version}" if name == "openssl" else f"v{version}"
+            bases = [f"https://github.com/{repositories[name]}/releases/download/{tag}"]
+        return [{"filename": filename, "url": f"{base}/{filename}"} for base in bases]
 
 
 def patch_versions(listing: str, series: str) -> list[str]:

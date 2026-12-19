@@ -26,9 +26,11 @@ import re
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from pythonbuild import upstream
 from pythonbuild.targets import ROOT, load_builds
@@ -136,18 +138,49 @@ def rewrite_lock(path: Path, version: str, artifact: Fetched, key: str) -> Path:
     return moved
 
 
-def rewrite_recipe_lock(components: list[upstream.Component], version: str) -> None:
+def dependency_source(
+    component: upstream.Component, existing: dict[str, Any], staging: Path
+) -> dict[str, Any]:
+    candidates = component.sources()
+    if any(spec.items() <= existing.items() for spec in candidates):
+        return existing
+    for spec in candidates:
+        try:
+            return fetch(spec, staging).spec()
+        except urllib.error.HTTPError as error:
+            # Only a missing file justifies trying an earlier SQLite year.
+            if error.code != 404 or spec == candidates[-1]:
+                raise
+    raise RuntimeError(f"no source for {component.name} {component.version}")
+
+
+def updated_recipe_lock(
+    components: list[upstream.Component], version: str, staging: Path
+) -> dict[str, Any]:
     lock = read_json_object(RECIPE_LOCK)
-    lock["components"] = [
-        {**existing, "version": component.version, "build": component.build}
-        for existing, component in zip(lock["components"], components, strict=True)
-    ]
+    by_name = {component.name: component for component in components}
+    names = [entry["name"] for entry in lock["components"]]
+    if (
+        set(names) != set(by_name)
+        or len(by_name) != len(components)
+        or len(names) != len(by_name)
+    ):
+        raise RuntimeError(
+            f"dependency set changed: recipes {names}, CPython {components}"
+        )
+    for entry in lock["components"]:
+        component = by_name[entry["name"]]
+        entry.update(
+            version=component.version,
+            build=component.build,
+            source=dependency_source(component, entry["source"], staging),
+        )
     verification = lock.get("verification")
     if isinstance(verification, dict):
         for name, text in list(verification.items()):
             if isinstance(text, str):
                 verification[name] = _reversion(text, version)
-    rewrite(RECIPE_LOCK, lock)
+    return lock
 
 
 def _reversion(text: str, version: str) -> str:
@@ -196,12 +229,14 @@ def main(argv: list[str] | None = None) -> int:
         source = fetch(upstream.source_archive(newest), staging)
         package = fetch(upstream.android_package(newest), staging)
         components = upstream.dependency_components(android_py(source.path))
+        # Finish every download before renaming either CPython lock.
+        recipes = updated_recipe_lock(components, newest, staging)
 
         moved = {
             "default": rewrite_lock(locks["default"], newest, source, "source_archive"),
             "upstream": rewrite_lock(locks["upstream"], newest, package, "archive"),
         }
-        rewrite_recipe_lock(components, newest)
+        rewrite(RECIPE_LOCK, recipes)
         repoint_targets(moved)
 
     print(f"  source     {source.sha256}  {source.filename}")

@@ -95,7 +95,7 @@ Controlled measurement on one device of the same CPython 3.14.6 sources at diffe
 
 - **Steering** — upstream's `Android/android.py` does the cross-compilation; this project steers it rather than reimplementing it. Everything the interpreter build does is upstream's.
 - **Dependency prefix** — the one thing steered. It is populated before `configure` runs, so the flow skips its download of prebuilt archives through its own guard for an existing prefix.
-- **Dependencies** — built from upstream's own recipes, pinned at one commit, with two recorded overrides: the NDK revision, so dependencies and interpreter share a toolchain, and `openssldir`.
+- **Dependencies** — built from upstream's recipes at one commit. The build records each override, including the shared NDK revision and API level, OpenSSL's `openssldir`, and the use of verified local sources. The zstd recipe otherwise sets API 24 internally, which the final ELF check cannot detect in a static archive.
 - **Reproducibility overrides** — two more, covered under [Reproducibility](distributions.md#reproducibility): the file prefix map, and naming tools without their directory.
 - **Installed files** — each component's output is taken as it comes, except its pkg-config file.
 - **pkg-config rewrite** — a file records the directory its component was configured in (`libffi`, `xz`, `zstd`; `xz` writes `includedir` and `libdir` in full, not only `prefix`). Merged into one prefix it describes somewhere it is not and misleads `configure`'s include and library directories, so each is rewritten to its own prefix before its contents are recorded.
@@ -132,6 +132,7 @@ device   every module configure said it built imports, builtins included
 - **Only CPython's version is watched** — everything else follows from the pinned version, so there is one discovery policy here where upstream keeps one per package.
 - **One listing** — the official Android package lives in the same python.org directory as the source tarball.
 - **Dependency set is derived** — `Android/android.py` names the exact release assets its build unpacks and the source build compiles those versions, so the set is read out of the pinned source. Bumping OpenSSL because a newer one exists would leave the interpreter built against a set CPython does not expect. `update-pins.py` re-reads the derivation on every bump.
+- **Source archives** — the updater matches recipes by name and measures the size and SHA-256 of each new source before changing either CPython lock. The build replaces each recipe's download step with a check that the recipe will extract the verified filename.
 
 ```console
 $ ./update-pins.py            # what is pinned, and what python.org has

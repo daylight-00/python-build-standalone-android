@@ -8,9 +8,11 @@ quietly change what a test asserts.
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from unittest.mock import patch
 
 from pythonbuild.targets import AndroidApi, Build
 
@@ -54,5 +56,7 @@ def load_script(name: str) -> ModuleType:
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # Dataclasses resolve postponed annotations through their defining module.
+    with patch.dict(sys.modules, {spec.name: module}):
+        spec.loader.exec_module(module)
     return module
