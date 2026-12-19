@@ -6,9 +6,8 @@ does not exist on Android, so the runtime they produce can never resolve a
 trust store. ``openssldir`` is fixed when OpenSSL is compiled, so the only way
 to change it is to be the one compiling.
 
-The recipes are upstream's, pinned at one commit. Two overrides are applied and
-both are recorded in the build: the NDK revision, so the dependencies and the
-interpreter are built with one toolchain, and ``openssldir``.
+The recipes are upstream's, pinned at one commit. Each override is recorded
+in the build, including how the recipe consumes the verified source archive.
 
 One commit rather than each component's own release tag, because those tags are
 not contemporaneous. The older ones read the API level from a lowercase
@@ -100,6 +99,25 @@ def _openssldir_override(openssldir: str) -> Override:
         reason=(
             "OpenSSL's default openssldir is /usr/local/ssl, which does not exist on "
             "Android, so the trust store can never resolve"
+        ),
+    )
+
+
+def verified_source_override(name: str) -> Override:
+    """Require the file verified by acquire(), even in a reused recipe tree."""
+    # SQLite tries each release year in a loop. The other recipes fetch once.
+    pattern = (
+        r"^current_year=\$\(date \+%Y\)\nmin_year=2022\nfor year [\s\S]+?^done$"
+        if name == "sqlite"
+        else r"^wget -c .+\$src_filename\"?$"
+    )
+    return Override(
+        path=f"{name}/build.sh",
+        pattern=pattern,
+        replace='test "$src_filename" = "$PBSA_SOURCE_FILENAME" || fail "Expected $src_filename, verified $PBSA_SOURCE_FILENAME"',
+        reason=(
+            "wget -c can fetch different bytes when the recipe expects a different "
+            "filename or the remote file grows"
         ),
     )
 
@@ -367,13 +385,21 @@ def build_dependencies(
         _reset(repo)
         applied[name] = [override.apply(repo) for override in overrides_for(name)]
 
-        # The recipes fetch their sources with wget and no checksum. Placing the
-        # verified file where the recipe expects it means wget finds it already
-        # complete, and the identity below is the one that was actually built.
+        applied[name].append(verified_source_override(name).apply(repo))
+        if name == "zstd":
+            applied[name].append(
+                Override(
+                    path="zstd/build.sh",
+                    pattern=r"^ANDROID_API_LEVEL=24$",
+                    replace=': "${ANDROID_API_LEVEL:?}"',
+                    reason="The static zstd archive must use the same API level as CPython.",
+                ).apply(repo)
+            )
+
         source = acquire(component["source"], cache, what=f"{name} source")
         download_dir = repo / name / "build" / version
         download_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, download_dir / component["source"]["filename"])
+        shutil.copyfile(source, download_dir / source.name)
 
         run_logged(
             [
@@ -385,7 +411,7 @@ def build_dependencies(
             ],
             f"building {name} {version} from source",
             cwd=repo,
-            env=environment,
+            env={**environment, "PBSA_SOURCE_FILENAME": source.name},
         )
 
         produced = (
