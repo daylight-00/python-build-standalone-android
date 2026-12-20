@@ -93,6 +93,29 @@ def receipt(**overrides: Any) -> dict[str, Any]:
             },
         },
     }
+    checks = document["checks"]
+    identity = checks["identity"]
+    identity.update(
+        {
+            "pass": True,
+            "prefix": "/python",
+            "base_prefix": "/python",
+            "paths_within_prefix": True,
+        }
+    )
+    checks.update(
+        {
+            "relocated_identity": dict(
+                identity, prefix="/new/python", base_prefix="/new/python"
+            ),
+            "venv_identity": dict(identity, prefix="/venv", paths_within_prefix=False),
+            "subprocess": {"pass": True, "returncode": 0, "stdout": "/python"},
+            "dlopen": {"pass": True, "libpython.so": "pass"},
+            "ld_library_path_required": {"pass": True},
+            "pip": {"pass": True},
+            "venv": {"pass": True},
+        }
+    )
     document.update(overrides)
     return document
 
@@ -128,6 +151,41 @@ class GateTest(unittest.TestCase):
         self.assertEqual(result["artifacts_covered"], 3)
         self.assertEqual(result["executed_artifact"], STRIPPED["filename"])
         self.assertEqual(result["device"]["abi"], "arm64-v8a")
+
+    def test_recheck_evidence_even_when_the_saved_verdict_passed(self) -> None:
+        for probe, changes, failure in (
+            ("subprocess", {"returncode": 1}, "subprocess"),
+            ("subprocess", {"stdout": "/other"}, "subprocess"),
+            ("venv_identity", {"pass": False}, "venv_identity"),
+            ("venv_identity", {"base_prefix": "/other"}, "venv-prefix"),
+            (
+                "relocated_identity",
+                {"paths_within_prefix": False},
+                "paths-outside-prefix",
+            ),
+            ("identity", {"version": "3.13.0"}, "version-mismatch"),
+            ("identity", {"soabi": "wrong"}, "abi-mismatch"),
+            ("identity", {"platform": "linux-aarch64"}, "platform-mismatch"),
+            ("extensions", {"count": 0, "expected": []}, "extension-count"),
+            ("extensions", {"count": 2}, "extension-count"),
+            ("dlopen", {"libpython.so": "missing"}, "dlopen"),
+        ):
+            with self.subTest(probe=probe, changes=changes):
+                document = receipt()
+                document["checks"][probe].update(changes)
+                self.refuses(failure, document=document)
+
+    def test_missing_probe_is_not_a_pass(self) -> None:
+        for probe in ("venv_identity", "pip", "subprocess", "ld_library_path_required"):
+            with self.subTest(probe=probe):
+                document = receipt()
+                del document["checks"][probe]
+                self.refuses(probe, document=document)
+
+    def test_an_empty_library_probe_proves_nothing(self) -> None:
+        document = receipt()
+        document["checks"]["dlopen"] = {"pass": True}
+        self.refuses("dlopen", document=document)
 
     def test_no_receipt_at_all(self) -> None:
         self.refuses("no device qualification receipt", document=None)
@@ -202,12 +260,15 @@ class GateTest(unittest.TestCase):
             runtime_data={"mechanism": "build-default", "openssldir": "/etc/tls"},
         )
 
-    def test_a_build_that_ships_a_data_product_is_not_held_to_one(self) -> None:
+    def test_external_ca_bundle_is_optional(self) -> None:
         # The same finding is not a fault for `upstream`: it compiles nothing in,
         # so an empty trust store is what its documentation says to expect.
         document = receipt()
         document["checks"]["runtime_data"]["ca_certificate_count"] = 0
-        document["checks"]["identity"]["android_api_level"] = 24
+        for probe in ("identity", "relocated_identity", "venv_identity"):
+            document["checks"][probe].update(
+                android_api_level=24, platform="android-24-arm64_v8a"
+            )
         upstream = {
             "full": named("full", "a", "aarch64-linux-android-upstream"),
             "install_only": named(
@@ -226,7 +287,7 @@ class GateTest(unittest.TestCase):
             document,
             build_option="upstream",
             api_level=24,
-            runtime_data={"mechanism": "data-product"},
+            runtime_data={"mechanism": "external"},
             artifacts=upstream,
         )
         self.assertEqual(result["runtime_data"]["ca_certificate_count"], 0)
