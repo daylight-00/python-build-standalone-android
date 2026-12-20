@@ -2,7 +2,7 @@
 
 ## Choosing a Build
 
-Use an `arm64-v8a` device with a 4 KiB page size. In Termux, `getprop ro.build.version.sdk` prints the device API level. See [Project Status](status.md) for the supported runtime contexts.
+Use an `arm64-v8a` device with a 4 KiB page size. On Android, `getprop ro.build.version.sdk` prints the device API level. See [Project Status](status.md) for the supported runtime contexts.
 
 | Device API | Recommended build | Filename marker | uv catalog |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ The baseline also runs on newer Android versions. The [API policy](technotes.md#
 
 ## With uv
 
-Follow the [Termux quick start](../README.md#getting-started) to install CPython 3.14 and set `py` to the selected executable. The key `cpython-3.14-linux-aarch64-none` matches uv's platform detection. The installed interpreter reports Android. To check its ABI, run
+Follow the [uv quick start](../README.md#getting-started) to install CPython 3.14 and set `py` to the selected executable. The key `cpython-3.14-linux-aarch64-none` matches uv's platform detection. The installed interpreter reports Android. To check its ABI, run
 
 ```sh
 "$py" -c 'import sysconfig; print(sysconfig.get_config_var("SOABI"))'
@@ -48,7 +48,7 @@ Each build on the [releases page][releases] has three archive flavors.
 
 ## Directly
 
-Download one install-only archive and the same release's `SHA256SUMS` into an empty directory under your Termux home. Run the following there. The checksum command skips files you did not download.
+Download one install-only archive and the same release's `SHA256SUMS` into an empty directory on a filesystem where the current UID can execute programs. Run the following there. The checksum command skips files you did not download.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS &&
@@ -61,7 +61,7 @@ Move the entire `python/` directory together and update `py` after moving it. Re
 
 ## Writable State
 
-Keep caches, temporary files and virtual environments outside the prefix. To give this shell a dedicated writable state directory, run
+Use a private, writable directory owned by the current user. In a minimal shell without a usable `HOME`, set it first. For example, in `adb shell` use `export HOME="$(mktemp -d /data/local/tmp/pbs.XXXXXXXX)"` for a temporary session. Keep caches and virtual environments outside the runtime prefix.
 
 ```sh
 state="$HOME/.local/state/pbs-android"
@@ -74,13 +74,17 @@ mkdir -p "$TMPDIR" "$XDG_CACHE_HOME" "$PYTHONPYCACHEPREFIX"
 
 ## CA Certificates and Time Zones
 
-The default build reads Termux's CA bundle. For `upstream` in Termux, point OpenSSL at the same file before making HTTPS requests. If the file is missing, install the Termux `ca-certificates` package first.
+For either build, set `SSL_CERT_FILE` to an absolute path to a trusted PEM bundle or `SSL_CERT_DIR` to an OpenSSL hashed directory. Explicit settings take priority. A directory may load certificates lazily. Test access to the service you need.
+
+In Termux, new source builds use the app's readable CA bundle as a fallback when neither variable is set. To select it explicitly, including with `upstream`, run the following **inside Termux** with its `ca-certificates` package installed.
 
 ```sh
 export SSL_CERT_FILE="$PREFIX/etc/tls/cert.pem"
 ```
 
-Outside Termux, set `SSL_CERT_FILE` to a trusted PEM bundle supplied by your environment. Neither build ships a time zone database. In a writable project directory, use the `py` variable set by either installation method to create a virtual environment and install the standard `tzdata` wheel.
+In adb or root shells, use a trusted bundle under your own control. See [CA lookup and earlier releases](quirks.md#runtime-data-ca-certificates-and-time-zones).
+
+Neither build ships a time zone database. In a writable project directory, use the `py` variable set by either installation method to create a virtual environment and install the standard `tzdata` wheel.
 
 ```sh
 "$py" -m venv .venv
@@ -88,7 +92,7 @@ Outside Termux, set `SSL_CERT_FILE` to a trusted PEM bundle supplied by your env
 .venv/bin/python -c 'import ssl, zoneinfo; print(ssl.create_default_context().cert_store_stats(), zoneinfo.ZoneInfo("Asia/Seoul"))'
 ```
 
-Expect a positive `x509_ca` count and `Asia/Seoul`. For offline use, install the wheel from a local file or set `PYTHONTZPATH` to an absolute directory containing an IANA zoneinfo tree. See [Android Quirks](quirks.md#runtime-data-ca-certificates-and-time-zones) for the defaults.
+With a valid PEM bundle, expect a positive `x509_ca` count and `Asia/Seoul`. For offline use, install the wheel from a local file or set `PYTHONTZPATH` to an absolute directory containing an IANA zoneinfo tree. See [Android Quirks](quirks.md#runtime-data-ca-certificates-and-time-zones) for the defaults.
 
 [releases]: https://github.com/daylight-00/python-build-standalone-android/releases
 [pointer]: https://raw.githubusercontent.com/daylight-00/python-build-standalone-android/latest-release/latest-release.json

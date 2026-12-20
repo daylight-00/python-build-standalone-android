@@ -38,10 +38,11 @@ Deliberate boundaries, not gaps waiting to be filled:
 
 ## Runtime Contexts
 
-- **Termux on `arm64-v8a`** — the context the distributions are designed for and the one every device qualification runs against.
-- **Compiled-in default** — for that reason the flagship build compiles in Termux's CA path, overridable; the time zone path stays at CPython's default.
-- **No Termux dependency** — the runtime needs no Termux prefix and links no Termux native library.
-- **Other contexts** — an app-UID native shell, `adb shell`, an emulator: neither qualified nor excluded. They may work; nothing is promised.
+The runtime targets native Android shells with an executable installation directory and writable [state](running.md#writable-state). Neither build links against Termux libraries.
+
+- **Termux** — device-tested on arm64. The source build can use the owning app's [CA bundle](quirks.md#runtime-data-ca-certificates-and-time-zones).
+- **Other app UIDs, adb shell and root** — provide your own writable directories and trusted CA data. A clean shell under an app UID still has that app's permissions. It cannot establish that the same build ran as the Android shell UID or root.
+- **Evidence** — check the device context in the receipt for the particular release. A recorded API level alone says nothing about shell privileges.
 
 ## Reporting
 

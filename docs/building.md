@@ -1,6 +1,6 @@
 # Building
 
-Build and validate archives on `linux-x86_64`, the [release host](technotes.md#toolchain). Run the device checks separately in Termux.
+Build and validate archives on `linux-x86_64`, the [release host](technotes.md#toolchain). Run the device checks separately in the Android shell you want to qualify.
 
 ## What You Need
 

@@ -4,43 +4,25 @@ Where Bionic and Android differ from the POSIX host CPython expects, and what ea
 
 ## Runtime Data: CA Certificates and Time Zones
 
-Bionic provides neither of the two things a POSIX CPython assumes:
+Both builds accept `SSL_CERT_FILE` and `SSL_CERT_DIR`. Use a trusted PEM bundle or an OpenSSL-compatible hashed directory. The stock Android certificate directories are not automatically imported. No credentials or trust anchors are added to the distribution for this purpose.
 
-- **No `/etc/ssl/certs`** — `ssl.create_default_context()` has an empty trust store unless a CA bundle is configured.
-- **No `/usr/share/zoneinfo`** — `zoneinfo.ZoneInfo("Asia/Seoul")` fails; Android's own tz database uses a private merged format CPython cannot read.
+### Default build
 
-### `upstream` — External Data
+[The native CA lookup adjustment](../config/source/openssl-ca-fallback.patch) changes only OpenSSL's default certificate file selection.
 
-The official package keeps its compiled defaults. Supply a CA bundle through `SSL_CERT_FILE` and use the `tzdata` package or `PYTHONTZPATH` for time zones. Both can be updated independently of the interpreter. See [Running Distributions](running.md#ca-certificates-and-time-zones).
+1. If either CA variable is set, OpenSSL handles the caller's settings. An empty or invalid override also suppresses the Termux fallback.
+2. With neither variable set, the optional file is `/data/data/com.termux/files/usr/etc/tls/cert.pem`. It must be a readable regular file owned by the caller. The real and effective identities must match and the UID must be at least 10000.
+3. Otherwise OpenSSL keeps its normal defaults. A shell without a CA bundle may have zero trusted roots. Certificate verification stays enabled.
 
-### `default` — A Compiled-In Trust Store
+The OpenSSL configuration directory stays at the upstream default. Root and the Android shell UID never select an app-private file implicitly. This policy applies to newly built archives. Earlier source builds, including tag `20261219`, set the whole OpenSSL directory to Termux's TLS directory.
 
-Only the CA half is solved at build time:
+### Upstream build
 
-```
-OpenSSL   --openssldir=/data/data/com.termux/files/usr/etc/tls
-```
+The official binaries retain their compiled defaults. Supply trust data explicitly when running under Termux or another shell. See [Running Distributions](running.md#ca-certificates-and-time-zones).
 
-- **Why compiled in** — `--openssldir` is fixed when OpenSSL is built, and no repackaging can change it afterward.
-- **Upstream's default** — `Android/android.py` downloads prebuilt dependency archives built with `/usr/local/ssl/cert.pem` and `/usr/local/ssl/certs`; neither exists on Android, which is the root cause of the empty trust store.
-- **Cost** — `default` builds all six dependency recipes from source rather than unpacking them; the `--openssldir` argument is the whole reason.
-- **Overridable** — `SSL_CERT_FILE` and `SSL_CERT_DIR` still apply at runtime.
-- **No Termux dependency** — the runtime requires no Termux prefix and no Termux native library, which is why it is not named in the artifact.
-- **Time zone path** — left at CPython's default, as upstream leaves it; Termux ships no zoneinfo tree, so compiling in a path would name a directory that does not exist.
-- **Time zone fallback** — `zoneinfo` falls back to the `tzdata` package, as on a Linux host with no system zoneinfo. Callers who need time zones install `tzdata` or set `PYTHONTZPATH`.
-- **Gate** — the qualification gate checks time zone resolution only against what a build declares.
+### Time zones
 
-What the two builds resolve on a device, with nothing set:
-
-| | `default` | `upstream` |
-| --- | --- | --- |
-| OpenSSL cafile | `…/com.termux/files/usr/etc/tls/cert.pem`, present | `/usr/local/ssl/cert.pem`, absent |
-| CA certificates loaded | **119** | **0** |
-| Time zone directories present | none | none |
-
-- **Source** — the committed qualification receipts under `qualification/`.
-- **Speed** — the source build's other advantage, measured in [the technical notes](technotes.md#why-a-source-build-is-worth-having).
-- **System databases** — Android's own CA and tz databases are not used by either build; adopting them is still under research.
+Both builds leave CPython's time zone search path unchanged. Android's merged time zone database has a different format. Use the `tzdata` package or set `PYTHONTZPATH` to an IANA zoneinfo tree.
 
 ## Android Adaptations
 

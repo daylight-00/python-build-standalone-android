@@ -8,14 +8,14 @@ Both builds target `aarch64-linux-android` (`arm64-v8a`). Choose by Android vers
 
 | Build | Minimum Android | Source | uv catalog |
 | --- | --- | --- | --- |
-| `default` | 14 (API 34) | CPython source, with Termux's CA path | `download-metadata.json` |
+| `default` | 14 (API 34) | CPython source with an optional [CA fallback](docs/quirks.md#runtime-data-ca-certificates-and-time-zones) | `download-metadata.json` |
 | `upstream` | 7.0 (API 24) | Official Python.org Android package with a CLI executable | `download-metadata-upstream.json` |
 
-Device qualification runs in Termux on devices with 4 KiB pages. The minimum API is a build target. Device coverage is recorded separately. See [support boundaries](docs/status.md#not-supported) for 16 KiB page-size devices, native wheels and embedding.
+Both builds use Android's native linker and Bionic. Device testing covers Termux on 4 KiB pages. See [runtime contexts](docs/status.md#runtime-contexts) for other shells. The minimum API is a build target. Device coverage is recorded separately. See [support boundaries](docs/status.md#not-supported) for 16 KiB page-size devices, native wheels and embedding.
 
 ## Getting Started
 
-In Termux with [uv](https://docs.astral.sh/uv/), use the example as written on Android 14 or newer. On Android 7–13, change `suffix=` to `suffix=-upstream` before running it.
+With a native Android build of [uv](https://docs.astral.sh/uv/) and a writable home, use this example on Android 14 or newer. For a minimal shell, [prepare writable state](docs/running.md#writable-state) first. On Android 7–13, change `suffix=` to `suffix=-upstream` before running it.
 
 ```sh
 channel=latest-release
