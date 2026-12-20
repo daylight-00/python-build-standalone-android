@@ -250,8 +250,19 @@ def verify(
 
     modules = _check_modules(checks, path)
     runtime_data = _check_runtime_data(build, checks, path)
+    if build.runtime_data.get("ca_fallback"):
+        uid = device.get("uid")
+        if not isinstance(uid, int) or (
+            uid < 10000 and checks["runtime_data"].get("fallback_available")
+        ):
+            raise QualificationError(f"{path} invalid UID for CA fallback evidence")
     # A stored verdict can predate checks added since the device run.
-    result = evaluate(checks, build.android_api.level, expected_version=python_version)
+    result = evaluate(
+        checks,
+        build.android_api.level,
+        expected_version=python_version,
+        ca_fallback=build.runtime_data.get("ca_fallback"),
+    )
     if not result["pass"]:
         raise QualificationError(
             f"{path} failed device checks: {', '.join(result['failures'])}"
@@ -269,6 +280,7 @@ def verify(
                 "api_level",
                 "abi",
                 "context",
+                "uid",
                 "page_size",
             )
         },
@@ -325,14 +337,7 @@ def _check_modules(checks: dict[str, Any], path: Path) -> dict[str, Any]:
 def _check_runtime_data(
     build: Build, checks: dict[str, Any], path: Path
 ) -> dict[str, Any]:
-    """Hold a build to what it claims about CA certificates and time zones.
-
-    The device records what it found; which findings are acceptable depends on
-    the build. One that compiles the paths in has to resolve them with nothing
-    set, because that is the whole reason it is built from source. One that relies
-    on external data may find none, so the same finding is not a
-    fault there.
-    """
+    """Check required paths. The shared evaluator checks optional CA fallback."""
     observed = checks.get("runtime_data")
     declared = build.runtime_data
     if observed is None:
@@ -349,6 +354,7 @@ def _check_runtime_data(
     summary = {
         "mechanism": declared.get("mechanism"),
         "ca_certificate_count": observed.get("ca_certificate_count"),
+        "fallback_available": observed.get("fallback_available"),
         "tzpath_configured": observed.get("tzpath_configured"),
         "tzpath_present": observed.get("tzpath_present"),
         "zones": zones,

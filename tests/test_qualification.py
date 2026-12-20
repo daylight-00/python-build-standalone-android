@@ -63,6 +63,7 @@ def receipt(**overrides: Any) -> dict[str, Any]:
             "api_level": 34,
             "abi": "arm64-v8a",
             "context": "termux",
+            "uid": 10042,
             "page_size": 4096,
         },
         "checks": {
@@ -85,6 +86,9 @@ def receipt(**overrides: Any) -> dict[str, Any]:
             "runtime_data": {
                 "pass": True,
                 "ca_certificate_count": 119,
+                "ca_file_override": True,
+                "ca_dir_selected": True,
+                "ca_dir_suppresses_file": True,
                 "openssl_cafile": "/etc/tls/cert.pem",
                 "openssl_cafile_present": True,
                 "tzpath_configured": "/usr/share/zoneinfo",
@@ -249,6 +253,59 @@ class GateTest(unittest.TestCase):
         document = receipt()
         del document["checks"]["runtime_data"]
         self.refuses("predates the runtime-data probe", document=document)
+
+    def test_ca_fallback_requires_both_eligibility_and_actual_selection(self) -> None:
+        path = "/app/cert.pem"
+        config = {"mechanism": "external", "ca_fallback": path}
+        for eligible, selected, count, passes in (
+            (True, True, 113, True),
+            (False, False, 0, True),
+            (True, False, 0, False),
+            (False, True, 113, False),
+            (True, True, 0, False),
+        ):
+            with self.subTest(eligible=eligible, selected=selected, count=count):
+                document = receipt()
+                document["checks"]["runtime_data"].update(
+                    fallback_path=path,
+                    fallback_available=eligible,
+                    openssl_cafile=path if selected else "/usr/local/ssl/cert.pem",
+                    ca_certificate_count=count,
+                )
+                if passes:
+                    self.check(document, runtime_data=config)
+                else:
+                    self.refuses("ca-fallback", document=document, runtime_data=config)
+        self.refuses("ca-fallback-selection", document=receipt(), runtime_data=config)
+
+    def test_root_and_shell_cannot_claim_an_implicit_app_bundle(self) -> None:
+        config = {"ca_fallback": "/etc/tls/cert.pem"}
+        for uid in (0, 2000):
+            with self.subTest(uid=uid):
+                document = receipt()
+                document["device"]["uid"] = uid
+                observed = document["checks"]["runtime_data"]
+                observed.update(
+                    fallback_path=config["ca_fallback"], fallback_available=True
+                )
+                self.refuses("invalid UID", document=document, runtime_data=config)
+                observed.update(
+                    fallback_available=False,
+                    openssl_cafile="/usr/local/ssl/cert.pem",
+                    ca_certificate_count=0,
+                )
+                self.check(document, runtime_data=config)
+
+    def test_explicit_ca_settings_are_checked_even_without_default_cas(self) -> None:
+        for field in ("ca_file_override", "ca_dir_selected", "ca_dir_suppresses_file"):
+            with self.subTest(field=field):
+                document = receipt()
+                observed = document["checks"]["runtime_data"]
+                observed["ca_certificate_count"] = 0
+                observed[field] = False
+                self.refuses(field, document=document)
+                del observed[field]
+                self.refuses(field, document=document)
 
     def test_a_build_that_compiles_a_trust_store_in_must_resolve_it(self) -> None:
         document = receipt()

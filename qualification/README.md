@@ -15,7 +15,7 @@ qualification/<tag>/cpython-<version>-<triple>[-<build option>].json
 
 1. Build the release candidate for each build option.
 2. Copy [`pythonbuild/qualify.py`](../pythonbuild/qualify.py) and the archives to the device. The script uses the standard library only. Python 3.12 or newer is recommended for `tarfile.data_filter`. The repository root `qualify.py` is a symlink, so copy the linked file itself.
-3. Run it once per build, in Termux. The archive named first is the one executed; use the flavor the uv catalog points at. The rest are bound by hash.
+3. Run it once per build in the target shell with a writable `TMPDIR`. The archive named first is the one executed; use the flavor the uv catalog points at. The rest are bound by hash.
 
 ```console
 $ ./build.py --target aarch64-linux-android --tag <tag>
@@ -28,7 +28,7 @@ $ python3 qualify.py \
     --also-binds \
         cpython-<version>+<tag>-aarch64-linux-android-full.tar.zst \
         cpython-<version>+<tag>-aarch64-linux-android-install_only.tar.gz \
-    --expected-api 34 --builtin-runtime-data \
+    --expected-api 34 --ca-fallback /data/data/com.termux/files/usr/etc/tls/cert.pem \
     -o cpython-<version>-aarch64-linux-android.json
 
 $ python3 qualify.py \
@@ -40,7 +40,7 @@ $ python3 qualify.py \
     -o cpython-<version>-aarch64-linux-android-upstream.json
 ```
 
-- **Flagship** — compiles its trust store in, so `--builtin-runtime-data` asks it to resolve one with nothing set.
+- **Flagship** — pass the optional file declared in `ci-targets.yaml`. The probe requires it to load only when the caller owns it and can read it. The separate `--builtin-runtime-data` flag explicitly requires a nonempty default trust store.
 - **Baseline** — uses an externally supplied CA bundle, so it is not asked.
 
 Commit the receipts under the release tag, then check them from the repository:
@@ -63,7 +63,7 @@ The device and the release gate evaluate the same probe results. The gate also c
 | relocation | the prefix stops working when moved |
 | `pip` | the bundled pip surface is broken |
 | `venv` | virtual environments cannot be created from the prefix |
-| runtime data | a trust store or time zone path the build compiled in does not resolve |
+| runtime data | an external override failed, an eligible fallback did not load, or a declared time zone path failed |
 
-- **Runtime data** — held to exactly what `ci-targets.yaml` says the build compiled in: a declared `openssldir` must resolve certificates, and a build with no time zone path is not asked for zones.
+- **Runtime data** — both builds test explicit file and directory settings offline. The probe uses pip’s vendored CA file only as a test fixture. Missing default CAs are acceptable outside the fallback context.
 - **Environment** — no `LD_LIBRARY_PATH`, so the relative `RUNPATH` does the work alone. The probe retains basic shell settings such as `PATH` and `HOME`, redirects temporary and cache files, and clears inherited CA and time zone overrides.

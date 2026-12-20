@@ -96,18 +96,27 @@ for path in sorted(libdir.rglob("*.so")):
 print(json.dumps(results))
 """
 
-# What the distribution resolves for CA certificates and time zones, without any
-# environment set. A build that compiles these paths in should work as it stands;
-# one that uses external data may find none, and saying which is the
-# gate's job rather than this probe's.
+# Probe the untouched defaults before setting any environment variables.
+# A vendored PEM is used only as an offline fixture in this child process.
 RUNTIME_DATA_PROBE = """
 import json, os, ssl, sysconfig, zoneinfo
+from pip._vendor import certifi
 paths = ssl.get_default_verify_paths()
 try:
     certs = len(ssl.create_default_context().get_ca_certs())
     ca_error = None
 except Exception as error:
     certs, ca_error = 0, f"{type(error).__name__}: {error}"
+# Compare the actual trust anchors, not just their count.
+fixture = certifi.where()
+expected = ssl.create_default_context(cafile=fixture).get_ca_certs(binary_form=True)
+os.environ["SSL_CERT_FILE"] = fixture
+external = ssl.create_default_context().get_ca_certs(binary_form=True)
+del os.environ["SSL_CERT_FILE"]
+# CA directories load lazily. An explicit directory must suppress the
+# fallback file even when it has not supplied any roots yet.
+os.environ["SSL_CERT_DIR"] = os.environ["TMPDIR"]
+directory = ssl.create_default_context().get_ca_certs()
 zones = {}
 for key in ("Asia/Seoul", "America/New_York"):
     try:
@@ -128,6 +137,9 @@ print(json.dumps({
         and os.path.isdir(paths.openssl_capath),
     "ca_certificate_count": certs,
     "ca_error": ca_error,
+    "ca_file_override": bool(expected) and set(expected) == set(external),
+    "ca_dir_suppresses_file": not directory,
+    "ca_dir_selected": ssl.get_default_verify_paths().capath == os.environ["TMPDIR"],
 }))
 """
 
@@ -234,6 +246,17 @@ def interpreter_of(prefix: Path) -> Path:
     return exact[0]
 
 
+def fallback_available(path: Path) -> bool:
+    """Only the unprivileged owner may rely on an app-private bundle."""
+    uid = os.getuid()
+    if uid < 10000 or uid != os.geteuid() or os.getgid() != os.getegid():
+        return False
+    try:
+        return path.stat().st_uid == uid and path.is_file() and os.access(path, os.R_OK)
+    except OSError:
+        return False
+
+
 def qualify(archive: Path, workspace: Path) -> dict[str, Any]:
     checks: dict[str, Any] = {}
 
@@ -281,6 +304,7 @@ def evaluate(
     expected_api: int | None,
     *,
     builtin_runtime_data: bool = False,
+    ca_fallback: str | None = None,
     expected_version: str | None = None,
 ) -> dict[str, Any]:
     identity = checks.get("identity", {})
@@ -355,14 +379,21 @@ def evaluate(
         if runtime.get("platform") != f"android-{api}-arm64_v8a":
             failures.append("platform-mismatch")
 
-    # Only a build that compiles these paths in is expected to resolve them with
-    # nothing set. For one that uses external data, finding no trust
-    # store here is the documented behavior rather than a fault.
     runtime_data = checks.get("runtime_data", {})
-    if not runtime_data.get("pass"):
+    if not runtime_data.get("pass") or runtime_data.get("ca_error"):
         failures.append("runtime_data")
-    elif builtin_runtime_data and not runtime_data.get("ca_certificate_count"):
+    for field in ("ca_file_override", "ca_dir_selected", "ca_dir_suppresses_file"):
+        if runtime_data.get(field) is not True:
+            failures.append(field)
+    if builtin_runtime_data and not runtime_data.get("ca_certificate_count"):
         failures.append("builtin-ca-empty")
+    if ca_fallback:
+        eligible = runtime_data.get("fallback_available")
+        selected = runtime_data.get("openssl_cafile") == ca_fallback
+        if runtime_data.get("fallback_path") != ca_fallback or eligible is not selected:
+            failures.append("ca-fallback-selection")
+        if selected and not runtime_data.get("ca_certificate_count"):
+            failures.append("ca-fallback-empty")
 
     return {"pass": not failures, "failures": sorted(set(failures))}
 
@@ -384,7 +415,10 @@ def device() -> dict[str, Any]:
         "api_level": getprop("ro.build.version.sdk"),
         "abi": getprop("ro.product.cpu.abi"),
         "machine": platform.machine(),
-        "context": "termux" if "com.termux" in sys.prefix else "unknown",
+        "uid": os.getuid(),
+        "context": {0: "root", 2000: "shell"}.get(
+            os.getuid(), "termux" if "com.termux" in sys.prefix else "unknown"
+        ),
         "page_size": os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else None,
     }
 
@@ -400,6 +434,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="sibling artifacts of the same build to record identities for",
     )
     parser.add_argument("--expected-api", type=int)
+    parser.add_argument(
+        "--ca-fallback",
+        help="check the declared optional CA file when owned and readable",
+    )
     parser.add_argument(
         "--builtin-runtime-data",
         action="store_true",
@@ -419,10 +457,16 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="qualify-") as tmp:
         checks = qualify(args.archive, Path(tmp))
 
+    if args.ca_fallback:
+        checks["runtime_data"].update(
+            fallback_path=args.ca_fallback,
+            fallback_available=fallback_available(Path(args.ca_fallback)),
+        )
     verdict = evaluate(
         checks,
         args.expected_api,
         builtin_runtime_data=args.builtin_runtime_data,
+        ca_fallback=args.ca_fallback,
         expected_version=args.archive.name.removeprefix("cpython-").partition("+")[0]
         if args.archive.name.startswith("cpython-") and "+" in args.archive.name
         else None,
