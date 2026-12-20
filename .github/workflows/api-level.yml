@@ -18,12 +18,20 @@ on:
       - "ci-targets.yaml"
       - "resolve-api-level.py"
       - "pythonbuild/api_level.py"
+      - "pythonbuild/dependencies.py"
+      - "pythonbuild/targets.py"
+      - "pythonbuild/toolchain.py"
+      - "pythonbuild/upstream.py"
   pull_request:
     paths:
       - "config/**"
       - "ci-targets.yaml"
       - "resolve-api-level.py"
       - "pythonbuild/api_level.py"
+      - "pythonbuild/dependencies.py"
+      - "pythonbuild/targets.py"
+      - "pythonbuild/toolchain.py"
+      - "pythonbuild/upstream.py"
   schedule:
     # Weekly. Nothing here is urgent; a floor that moved will keep.
     - cron: "0 4 * * 1"
@@ -37,7 +45,11 @@ permissions: {}
 
 jobs:
   resolve:
-    name: measure the flagship API floor
+    strategy:
+      fail-fast: false
+      matrix:
+        series: ["3.14", "3.15"]
+    name: measure the API floor for ${{ matrix.series }}
     runs-on: ubuntu-latest
     # A build interpreter, then one configure per candidate level.
     timeout-minutes: 60
@@ -71,4 +83,4 @@ jobs:
           key: downloads-${{ hashFiles('config/**/*.json') }}
 
       - name: Measure
-        run: uv run ./resolve-api-level.py --check
+        run: uv run ./resolve-api-level.py --target aarch64-linux-android@${{ matrix.series }} --check

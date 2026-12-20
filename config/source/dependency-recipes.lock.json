@@ -12,8 +12,8 @@
     {
       "id": "unified-ndk",
       "target": "android-env.sh",
-      "change": "ndk_version 27.2.12479018 -> 27.3.13750724",
-      "reason": "the recipes pin the NDK one revision behind the one CPython pins; building the dependencies and the interpreter with different toolchains is a difference nobody chose"
+      "change": "ndk_version 27.2.12479018 -> 30.0.16248370",
+      "reason": "Use the same LTS NDK for the interpreter and all dependencies."
     },
     {
       "id": "openssl-ca-fallback",
@@ -35,9 +35,9 @@
     }
   ],
   "environment": {
-    "ANDROID_API_LEVEL": 34,
+    "ANDROID_API_LEVEL": 36,
     "HOST": "aarch64-linux-android",
-    "ndk": "27.3.13750724"
+    "ndk": "30.0.16248370"
   },
   "components": [
     {

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pythonbuild.catalog import (
     CATALOG_FLAVOR,
@@ -13,12 +18,67 @@ from pythonbuild.catalog import (
     latest_release,
     merge_catalog,
 )
-from tests.support import make_build
+from pythonbuild.targets import load_builds
+from tests.support import load_script, make_build
 
 REPOSITORY = "daylight-00/python-build-standalone-android"
 
 
 class CatalogTest(unittest.TestCase):
+    def test_release_merges_series_and_requires_all_builds(self) -> None:
+        generate = load_script("generate-catalog")
+        with (
+            TemporaryDirectory() as tmp,
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
+        ):
+            root = Path(tmp)
+            args = [
+                "--all",
+                "--tag",
+                "20261220",
+                "--dist-dir",
+                tmp,
+                "--output-dir",
+                tmp,
+            ]
+            paths = []
+            for build in load_builds().values():
+                version = build.series + ".1"
+                stem = build.artifact_stem(version, "20261220")
+                path = root / build.series_infix / (stem + ".build.json")
+                path.parent.mkdir()
+                paths.append(path)
+                artifact = {
+                    "filename": f"{stem}-{CATALOG_FLAVOR}.tar.gz",
+                    "sha256": "f" * 64,
+                }
+                path.write_text(
+                    json.dumps(
+                        {
+                            "flavors": {
+                                "full": {"python_version": version},
+                                CATALOG_FLAVOR: {"artifact": artifact},
+                            }
+                        }
+                    )
+                )
+            self.assertEqual(generate.main(args), 0)
+            for suffix in ("", "-upstream"):
+                catalog = json.loads(
+                    (root / f"download-metadata{suffix}.json").read_text()
+                )
+                self.assertEqual(
+                    set(catalog),
+                    {f"cpython-{v}.1-linux-aarch64-none" for v in ("3.14", "3.15")},
+                )
+                for entry in catalog.values():
+                    self.assertIn(
+                        f"android{suffix}-{CATALOG_FLAVOR}.tar.gz", entry["url"]
+                    )
+            paths[-1].unlink()
+            self.assertEqual(generate.main(args), 2)
+
     def test_key_claims_linux_with_no_libc(self) -> None:
         # uv's key format has no Android component, and on the device uv reports
         # linux with no libc. The key has to match what uv detects, not what the

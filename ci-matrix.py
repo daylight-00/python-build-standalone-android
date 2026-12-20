@@ -34,9 +34,10 @@ def matrix() -> dict[str, Any]:
         "include": [
             {
                 "build": build.name,
+                "ndk": build.ndk,
                 # An artifact name cannot contain the colon that separates a
                 # triple from its build option, so the upload name is the infix.
-                "artifact": build.artifact_infix,
+                "artifact": build.series_infix.replace("@", "-"),
             }
             for _, build in sorted(load_builds().items())
         ]

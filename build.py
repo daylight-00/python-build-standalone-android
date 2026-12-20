@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         source = prepare_source_prefix(
             build=build,
             toolchain=context.toolchain,
-            workspace=args.build_dir.resolve() / build.artifact_infix,
+            workspace=args.build_dir.resolve() / build.series_infix,
             cache=args.cache,
         )
         log("assembling full")

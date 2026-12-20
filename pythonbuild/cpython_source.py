@@ -1,13 +1,8 @@
 """Build CPython for Android from source.
 
-The upstream ``Android/android.py`` flow is used as-is rather than
-reimplemented: it knows how to cross-compile CPython for Android, and following
-it keeps this a build of upstream's sources.
-
-Two things are steered from here. The dependency prefix is populated before
-configure runs, which makes the flow skip its own download of the prebuilt
-archives — the guard upstream already has for a prefix that exists. And
-``--with-tzpath`` is passed through, which the flow forwards to ``configure``.
+CPython's Android driver handles cross-compilation. The source build uses
+the same NDK override as the API probe and dependency recipes. Populating
+the prefix before configure tells the driver to skip prebuilt dependencies.
 """
 
 from __future__ import annotations
@@ -24,14 +19,14 @@ from .dependencies import (
     bare_toolchain_override,
     build_dependencies,
     file_prefix_map_override,
+    ndk_override,
 )
 from .downloads import acquire
 from .elf import android_note, elf_objects
 from .targets import Build
 from .toolchain import Toolchain, pkg_config_identity, pkg_config_shim
+from .upstream import android_driver, components_differ, dependency_components
 from .utils import file_identity, read_json_object, run_logged
-
-ANDROID_DRIVER = "Android/android.py"
 
 
 def _extract_source(archive: Path, destination: Path) -> Path:
@@ -49,8 +44,8 @@ def _driver(
     source: Path, cross_build: Path, environment: dict[str, str], *args: str
 ) -> None:
     run_logged(
-        [sys.executable, str(source / ANDROID_DRIVER), *args],
-        f"android.py {args[0]}",
+        [sys.executable, str(android_driver(source)), *args],
+        f"Android driver {args[0]}",
         cwd=source,
         env={**environment, "CROSS_BUILD_DIR": str(cross_build)},
     )
@@ -71,12 +66,23 @@ def build_cpython(
     host_paths: tuple[tuple[str, str], ...],
     sdk_root: Path,
     lock_path: Path,
+    ndk_revision: str,
+    recipe_lock: Path,
 ) -> tuple[Path, dict[str, Any]]:
     """Cross-compile CPython against an already-built dependency prefix."""
     lock = read_json_object(lock_path)
     source_archive = acquire(lock["source_archive"], cache, what="CPython source")
 
     source = _extract_source(source_archive, workspace / "source")
+    driver = android_driver(source)
+    differences = components_differ(
+        read_json_object(recipe_lock)["components"],
+        dependency_components(driver.read_text()),
+    )
+    if differences:
+        raise RuntimeError(f"CPython Android dependencies changed: {differences}")
+    if driver.relative_to(source).as_posix() != lock["build_flow"]["driver"]:
+        raise RuntimeError("CPython Android driver disagrees with its input lock")
     cross_build = workspace / "cross-build"
     prefix = cross_build / host / "prefix"
 
@@ -95,8 +101,9 @@ def build_cpython(
     # The same overrides, for the same reasons, applied to the interpreter's own
     # environment script: the recipes' copy of it came from here.
     applied_overrides = [
-        override.apply(source / "Android")
+        override.apply(android_driver(source).parent)
         for override in (
+            ndk_override(ndk_revision),
             file_prefix_map_override(host_paths),
             bare_toolchain_override(),
         )
@@ -104,8 +111,8 @@ def build_cpython(
 
     environment = dict(os.environ)
     environment["ANDROID_API_LEVEL"] = str(android_api)
-    # Android/android.py refuses to run without it.
-    environment.setdefault("ANDROID_HOME", str(sdk_root))
+    # The Android driver refuses to run without it.
+    environment["ANDROID_HOME"] = str(sdk_root)
     environment["SOURCE_DATE_EPOCH"] = str(source_date_epoch)
     # The tools are named without their directory, so the directory has to be on
     # PATH. The environment script puts it there for the steps that source it, but
@@ -144,9 +151,9 @@ def build_cpython(
         "pkg_config": pkg_config_identity(),
         "source_date_epoch": source_date_epoch,
         "overrides": applied_overrides,
-        "driver": ANDROID_DRIVER,
+        "driver": android_driver(source).relative_to(source).as_posix(),
         "objects": verify_install_prefix(
-            prefix, android_api=android_api, readelf=readelf
+            prefix, android_api=android_api, readelf=readelf, ndk_revision=ndk_revision
         ),
     }
 
@@ -273,6 +280,7 @@ def prepare_source_prefix(
     dependency_prefix, dependencies = build_dependencies(
         workspace=workspace / "dependencies",
         ca_fallback=runtime_data.get("ca_fallback"),
+        lock_path=build.recipe_lock,
         cache=cache,
         ndk_revision=toolchain.revision,
         android_api=build.android_api.level,
@@ -297,6 +305,8 @@ def prepare_source_prefix(
         host_paths=host_paths,
         sdk_root=toolchain.sdk_root,
         lock_path=build.input_lock_path(),
+        ndk_revision=toolchain.revision,
+        recipe_lock=build.recipe_lock,
     )
 
     curated = workspace / "curated"
@@ -322,7 +332,7 @@ def prepare_source_prefix(
 
 
 def verify_install_prefix(
-    prefix: Path, *, android_api: int, readelf: str
+    prefix: Path, *, android_api: int, readelf: str, ndk_revision: str
 ) -> dict[str, Any]:
     """Every object in the finished prefix must report the requested API level.
 
@@ -341,6 +351,10 @@ def verify_install_prefix(
         note = android_note(path, readelf)
         if note is None:
             unstamped.append(rel)
+        elif note["ndk_build_number"] != ndk_revision.rsplit(".", 1)[1]:
+            raise RuntimeError(
+                f"{rel} reports NDK build {note['ndk_build_number']}, expected {ndk_revision}"
+            )
         elif note["api_level"] != android_api:
             mismatched.append(f"{rel} reports {note['api_level']}")
     if mismatched:

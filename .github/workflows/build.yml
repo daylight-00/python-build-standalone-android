@@ -65,18 +65,13 @@ jobs:
 
       - run: uv sync
 
-      # Assigned to a variable first: `echo "x=$(cmd)"` reports echo's exit
-      # status, so a failing cmd would leave an empty output and a green step.
-      - name: Resolve the release tag and the pinned NDK
+      - name: Resolve the release tag
         id: pins
-        run: |
-          ndk=$(jq -er '.ndk.revision' config/toolchain.lock.json)
-          echo "tag=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
-          echo "ndk=$ndk" >> "$GITHUB_OUTPUT"
+        run: echo "tag=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
 
       - name: Install the pinned NDK
         run: |
-          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;${{ steps.pins.outputs.ndk }}"
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;${{ matrix.ndk }}"
 
       # The source build's workspace reaches a couple of gigabytes and is
       # rebuilt from scratch each run anyway; only the pinned inputs are cached.

@@ -62,6 +62,8 @@ def _resolve(receipt: dict[str, Any], builds: dict[str, Build]) -> Build:
             for candidate in builds.values()
             if candidate.triple == receipt["triple"]
             and candidate.build_option == receipt["build_option"]
+            and candidate.series
+            == receipt["flavors"]["full"]["python_version"].rsplit(".", 1)[0]
         ),
         None,
     )
@@ -87,11 +89,12 @@ def _weakest_waiver(verdicts: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def _label(build: Build) -> str:
-    return (
+    label = (
         "the flagship build"
         if build.build_option == DEFAULT_BUILD_OPTION
         else f"the `{build.build_option}` build"
     )
+    return f"{label} (Python {build.series})"
 
 
 def _unqualified(
@@ -199,9 +202,9 @@ def _floor_callout(previous: str, moved: list[tuple[str, int, int]]) -> list[str
             f"> - {label} moved from API {before} to API {after}"
             for label, before, after in moved
         ),
-        "> - **Why** — neither floor is chosen by this project: one is inherited from "
-        "the official package, the other follows CPython's own feature detection.",
-        "> - **Effect** — a device that ran the previous release may not run this one.",
+        "> - The default build targets the lowest API with the same CPython features "
+        "as the highest API supported by the pinned LTS NDK.",
+        "> - On older devices, check the `upstream` minimum below. It follows the official Android package.",
         "",
     ]
 
@@ -218,12 +221,12 @@ def _floors_that_moved(
     return [
         (
             _label(build),
-            before[build.artifact_infix],
+            before[build.series_infix],
             receipt["android_api"]["level"],
         )
         for receipt, build in pairs
-        if build.artifact_infix in before
-        and before[build.artifact_infix] != receipt["android_api"]["level"]
+        if build.series_infix in before
+        and before[build.series_infix] != receipt["android_api"]["level"]
     ]
 
 
@@ -245,6 +248,7 @@ def render(
         for receipt in sorted(
             receipts,
             key=lambda receipt: (
+                receipt["flavors"]["full"]["python_version"],
                 receipt["build_option"] != DEFAULT_BUILD_OPTION,
                 receipt["build_option"],
             ),
@@ -309,10 +313,10 @@ def render(
         key = f"cpython-{version}-linux-{build.arch}-none"
         lines.extend(
             [
-                f"**`{build.build_option}`** (API {receipt['android_api']['level']}+)",
+                f"Python {version} **`{build.build_option}`** (API {receipt['android_api']['level']}+)",
                 "",
                 "```sh",
-                f'root="$HOME/.local/share/pbs-android/{tag}/{build.build_option}"',
+                f'root="$HOME/.local/share/pbs-android/{tag}/{build.series}/{build.build_option}"',
                 f'uv python install --install-dir "$root" --no-bin {key} '
                 f'--python-downloads-json-url "{catalog}/{build.uv_catalog}" &&',
                 f'  py="$root/{key}/bin/python3" &&',

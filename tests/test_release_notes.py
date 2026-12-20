@@ -145,14 +145,18 @@ class UnqualifiedReleaseNotesTest(unittest.TestCase):
     def test_a_mixed_release_names_only_the_build_that_was_not_run(self) -> None:
         # Saying "none of them" about a qualified flagship would be false.
         text = render_unqualified([verdict(None), verdict("changed", build=BASELINE)])
-        self.assertIn("The `upstream` build was not run on a physical device", text)
+        self.assertIn(
+            "The `upstream` build (Python 3.14) was not run on a physical device", text
+        )
         self.assertNotIn("None of them", text)
 
     def test_a_build_the_gate_recorded_nothing_about_is_not_called_qualified(
         self,
     ) -> None:
         text = render_unqualified([verdict(None)])
-        self.assertIn("The `upstream` build was not run on a physical device", text)
+        self.assertIn(
+            "The `upstream` build (Python 3.14) was not run on a physical device", text
+        )
 
     def test_with_no_recorded_footing_it_claims_nothing(self) -> None:
         cases: list[list[dict[str, Any]] | None] = [None, []]
@@ -173,8 +177,8 @@ class UnqualifiedReleaseNotesTest(unittest.TestCase):
             own = f"https://github.com/{REPOSITORY}/releases/download/20260729/"
             self.assertIn(own + "download-metadata-upstream.json", text)
             self.assertIn(own + "download-metadata.json", text)
-            self.assertIn("pbs-android/20260729/default", text)
-            self.assertIn("pbs-android/20260729/upstream", text)
+            self.assertIn("pbs-android/20260729/3.14/default", text)
+            self.assertIn("pbs-android/20260729/3.14/upstream", text)
             self.assertEqual(text.count('--install-dir "$root" --no-bin'), 2)
             self.assertIn("$root/cpython-3.14.6-linux-aarch64-none/bin/python3", text)
 
@@ -285,15 +289,19 @@ class ReleaseNotesTest(unittest.TestCase):
         )
         self.assertTrue(text.startswith("> [!IMPORTANT]"))
         self.assertIn("changed since `20260728`", text)
-        self.assertIn("the flagship build moved from API 33 to API 34", text)
-        self.assertIn("the `upstream` build moved from API 21 to API 24", text)
+        self.assertIn(
+            "the flagship build (Python 3.14) moved from API 33 to API 34", text
+        )
+        self.assertIn(
+            "the `upstream` build (Python 3.14) moved from API 21 to API 24", text
+        )
 
     def test_only_the_build_that_moved_is_named(self) -> None:
         text = render(
             {"aarch64-linux-android": 34, "aarch64-linux-android-upstream": 21}
         )
-        self.assertIn("the `upstream` build moved", text)
-        self.assertNotIn("the flagship build moved", text)
+        self.assertIn("the `upstream` build (Python 3.14) moved", text)
+        self.assertNotIn("the flagship build (Python 3.14) moved", text)
 
     def test_a_build_with_no_previous_receipt_has_not_moved(self) -> None:
         # It was not in that release, so there is no previous floor to compare.

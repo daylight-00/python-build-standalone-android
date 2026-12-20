@@ -1,12 +1,12 @@
 #!/usr/bin/env -S uv run
-"""Follow python.org's newest patch release of the pinned CPython series.
+"""Follow python.org's newest patch release for each pinned CPython series.
 
     ./update-pins.py            # report what is pinned and what is available
     ./update-pins.py --write    # move the pins to the newest patch
 
 Only the CPython version is discovered. Everything else follows from it: the
 official Android package lives in the same directory as the source tarball, and
-the dependency set is read out of the new source's ``Android/android.py`` rather
+the dependency set is read out of the new source's Android driver rather
 than tracked here — see ``pythonbuild/upstream.py``.
 
 A patch bump changes the pinned bytes and nothing else, which is exactly the case
@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from pythonbuild import upstream
-from pythonbuild.targets import ROOT, load_builds
+from pythonbuild.targets import ROOT, get_build, load_builds
 from pythonbuild.utils import read_json_object
 
 USER_AGENT = "python-build-standalone-android update-pins"
@@ -93,20 +93,24 @@ def fetch(spec: dict[str, str], into: Path) -> Fetched:
 
 
 def android_py(source_archive: Path) -> str:
-    """``Android/android.py`` out of a CPython source tarball."""
+    """Read the Android driver from either supported source layout."""
     with tarfile.open(source_archive) as tar:
         for member in tar:
-            if member.name.endswith("/Android/android.py"):
+            if any(
+                member.name.endswith("/" + path) for path in upstream.ANDROID_DRIVERS
+            ):
                 extracted = tar.extractfile(member)
                 if extracted is not None:
                     return extracted.read().decode("utf-8")
-    raise RuntimeError(f"{source_archive} contains no Android/android.py")
+    raise RuntimeError(f"{source_archive} contains no Android driver")
 
 
-def pinned() -> tuple[str, dict[str, Path]]:
+def pinned(series: str = "3.14") -> tuple[str, dict[str, Path]]:
     """The version every build is pinned to, and where each build's lock lives."""
     locks = {
-        build.build_option: build.input_lock_path() for build in load_builds().values()
+        build.build_option: build.input_lock_path()
+        for build in load_builds().values()
+        if build.series == series
     }
     versions = {
         option: str(read_json_object(path)["python"]["version"])
@@ -125,9 +129,6 @@ def rewrite_lock(path: Path, version: str, artifact: Fetched, key: str) -> Path:
     lock[key] = artifact.spec()
     flow = lock.get("build_flow")
     if isinstance(flow, dict):
-        # The prose names the version it binds to, so it moves with the pin. The
-        # path beside it named a file that has never existed and nothing read it.
-        flow["dependency_lock"] = RECIPE_LOCK.relative_to(ROOT).as_posix()
         binding = flow.get("dependency_binding")
         if isinstance(binding, str):
             flow["dependency_binding"] = binding.replace(old, version)
@@ -155,9 +156,12 @@ def dependency_source(
 
 
 def updated_recipe_lock(
-    components: list[upstream.Component], version: str, staging: Path
+    components: list[upstream.Component],
+    version: str,
+    staging: Path,
+    recipe_lock: Path = RECIPE_LOCK,
 ) -> dict[str, Any]:
-    lock = read_json_object(RECIPE_LOCK)
+    lock = read_json_object(recipe_lock)
     by_name = {component.name: component for component in components}
     names = [entry["name"] for entry in lock["components"]]
     if (
@@ -188,9 +192,11 @@ def _reversion(text: str, version: str) -> str:
     return re.sub(r"CPython 3\.\d+\.\d+", f"CPython {version}", text)
 
 
-def repoint_targets(moved: dict[str, Path]) -> None:
+def repoint_targets(moved: dict[str, Path], series: str) -> None:
     text = TARGETS.read_text(encoding="utf-8")
     for build in load_builds().values():
+        if build.series != series:
+            continue
         new = moved[build.build_option].relative_to(ROOT).as_posix()
         text = text.replace(build.input_lock, new)
     TARGETS.write_text(text, encoding="utf-8")
@@ -203,9 +209,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    version, locks = pinned()
-    series = ".".join(version.split(".")[:2])
     listing = read(upstream.INDEX).decode("utf-8", "replace")
+    for series in sorted({b.series for b in load_builds().values()}):
+        if follow(series, listing, args.write):
+            return 1
+    return 0
+
+
+def follow(series: str, listing: str, write: bool) -> int:
+    version, locks = pinned(series)
+    recipe_lock = get_build(f"aarch64-linux-android@{series}").recipe_lock
     newest = upstream.newest_patch(listing, series)
     if newest is None:
         print(f"python.org lists no releases of {series}", file=sys.stderr)
@@ -219,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     if newest == version:
         print("\n  the pins are on the newest patch of this series")
         return 0
-    if not args.write:
+    if not write:
         print(f"\n  {series} has moved to {newest}; re-run with --write to follow it")
         return 0
 
@@ -230,14 +243,14 @@ def main(argv: list[str] | None = None) -> int:
         package = fetch(upstream.android_package(newest), staging)
         components = upstream.dependency_components(android_py(source.path))
         # Finish every download before renaming either CPython lock.
-        recipes = updated_recipe_lock(components, newest, staging)
+        recipes = updated_recipe_lock(components, newest, staging, recipe_lock)
 
         moved = {
             "default": rewrite_lock(locks["default"], newest, source, "source_archive"),
             "upstream": rewrite_lock(locks["upstream"], newest, package, "archive"),
         }
-        rewrite(RECIPE_LOCK, recipes)
-        repoint_targets(moved)
+        rewrite(recipe_lock, recipes)
+        repoint_targets(moved, series)
 
     print(f"  source     {source.sha256}  {source.filename}")
     print(f"  package    {package.sha256}  {package.filename}")

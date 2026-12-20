@@ -69,7 +69,7 @@ class Override:
         }
 
 
-def _ndk_override(revision: str) -> Override:
+def ndk_override(revision: str) -> Override:
     # Matched by line, not by value: the recipe tags do not all pin the same
     # revision, and which one a given tag pinned is provenance worth recording
     # rather than a constant to hard-code.
@@ -77,11 +77,7 @@ def _ndk_override(revision: str) -> Override:
         path="android-env.sh",
         pattern=r"^ndk_version=.*$",
         replace=f"ndk_version={revision}",
-        reason=(
-            "the recipe tags pin NDK revisions behind the one CPython pins, and not "
-            "all the same one; building the dependencies and the interpreter with "
-            "different toolchains is a difference nobody chose"
-        ),
+        reason="Use the same pinned LTS NDK for CPython and its dependencies.",
     )
 
 
@@ -133,8 +129,10 @@ def file_prefix_map_override(host_paths: tuple[tuple[str, str], ...]) -> Overrid
     CFLAGS rather than appending to it, so the flags have to go in there rather
     than being passed through.
     """
+    # Clang resolves symlinks before recording its sysroot include directories.
     flags = " ".join(
-        f"-ffile-prefix-map={path}={placeholder}" for path, placeholder in host_paths
+        f"-ffile-prefix-map={Path(path).resolve()}={placeholder}"
+        for path, placeholder in host_paths
     )
     return Override(
         path="android-env.sh",
@@ -337,7 +335,7 @@ def build_dependencies(
     environment["ANDROID_API_LEVEL"] = str(android_api)
     # The recipes' android-env.sh refuses to run without it, and this build
     # already knows where the SDK is.
-    environment.setdefault("ANDROID_HOME", str(sdk_root))
+    environment["ANDROID_HOME"] = str(sdk_root)
     environment["SOURCE_DATE_EPOCH"] = str(source_date_epoch)
     environment["PATH"] = os.pathsep.join(
         [str(pkg_config_bin), environment.get("PATH", "")]
@@ -351,7 +349,7 @@ def build_dependencies(
     prefix_map = file_prefix_map_override(host_paths)
 
     def overrides_for(name: str) -> list[Override]:
-        overrides = [_ndk_override(ndk_revision), bare_toolchain_override()]
+        overrides = [ndk_override(ndk_revision), bare_toolchain_override()]
         # Every component but OpenSSL: their static objects are linked into
         # extension modules and carry host directories in their debug
         # information. OpenSSL writes the whole compiler command line into
@@ -448,13 +446,13 @@ def build_dependencies(
         "host": host,
         "components": records,
         "objects": verify_dependency_prefix(
-            prefix, android_api=android_api, readelf=readelf
+            prefix, android_api=android_api, readelf=readelf, ndk_revision=ndk_revision
         ),
     }
 
 
 def verify_dependency_prefix(
-    prefix: Path, *, android_api: int, readelf: str
+    prefix: Path, *, android_api: int, readelf: str, ndk_revision: str
 ) -> dict[str, Any]:
     """Every object must report the API level the build claims to target.
 
@@ -477,6 +475,10 @@ def verify_dependency_prefix(
         note = android_note(path, readelf)
         if note is None:
             unstamped.append(rel)
+        elif note["ndk_build_number"] != ndk_revision.rsplit(".", 1)[1]:
+            raise RuntimeError(
+                f"{rel} reports NDK build {note['ndk_build_number']}, expected {ndk_revision}"
+            )
         elif note["api_level"] != android_api:
             mismatched.append(f"{rel} reports API {note['api_level']}")
     if mismatched:

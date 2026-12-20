@@ -27,14 +27,21 @@ from .archive import (
     write_tar_zst,
 )
 from .dependencies import RECIPE_LOCK
-from .elf import elf_objects, is_elf, set_relative_runpaths, strip_object, tool_identity
+from .elf import (
+    android_note,
+    elf_objects,
+    is_elf,
+    set_relative_runpaths,
+    strip_object,
+    tool_identity,
+)
 from .launcher import build_launcher
 from .modules import check_shared_modules
 from .pip_surface import install_bundled_pip
 from .python_json import RUN_TESTS, RUN_TESTS_SOURCE, build_python_json
 from .runtime_metadata import Layout, apply_consumer_overlay, sysconfig_vars_json
 from .targets import ROOT, Build
-from .toolchain import Toolchain
+from .toolchain import TOOLCHAIN_LOCK, Toolchain
 from .utils import (
     file_identity,
     read_json_object,
@@ -148,6 +155,12 @@ def stamp_versions(
         raise RuntimeError(f"pinned components with no license entry: {missing}")
     stamped = []
     for component in components:
+        if "cpython" in versions:
+            mm = ".".join(versions["cpython"].split(".")[:2])
+            component = {
+                k: v.replace("{python_mm}", mm) if isinstance(v, str) else v
+                for k, v in component.items()
+            }
         name = component["component"]
         if name not in versions:
             stamped.append(component)
@@ -169,13 +182,21 @@ def _install_licenses(install: Path, versions: dict[str, str]) -> dict[str, Any]
     target = install / LICENSES
     target.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
+    stamped = stamp_versions(read_json_object(manifest), versions)
+    # CPython 3.15 can ship decimal with the pure Python implementation alone.
+    has_decimal_extension = any(install.glob("lib/python*/lib-dynload/_decimal.*.so"))
+    if not has_decimal_extension:
+        stamped["components"] = [
+            c for c in stamped["components"] if c["component"] != "mpdecimal"
+        ]
     for source in sorted(LICENSE_SOURCE.glob("LICENSE.*.txt")):
+        if not has_decimal_extension and source.name == "LICENSE.mpdecimal.txt":
+            continue
         shutil.copyfile(source, target / source.name)
         os.chmod(target / source.name, 0o644)
         rows.append(
             {"path": f"{LICENSES}/{source.name}", "sha256": sha256_path(source)}
         )
-    stamped = stamp_versions(read_json_object(manifest), versions)
     write_json(target / manifest.name, stamped)
     os.chmod(target / manifest.name, 0o644)
 
@@ -234,7 +255,12 @@ def _normalize_host_paths(
         return {"checked": False}
 
     # Longest first, so a path nested inside another is rewritten as itself.
-    ordered = sorted(host_paths, key=lambda pair: len(pair[0]), reverse=True)
+    # Build scripts use the SDK path while Clang also records the real path.
+    paths = dict(host_paths)
+    paths.update(
+        (str(Path(path).resolve()), replacement) for path, replacement in host_paths
+    )
+    ordered = sorted(paths.items(), key=lambda pair: len(pair[0]), reverse=True)
     rewritten: list[str] = []
     scanned = 0
     for path in sorted(root.rglob("*")):
@@ -300,6 +326,19 @@ def prepare_upstream_prefix(
     prefix = extracted / "prefix"
     if not prefix.is_dir():
         raise RuntimeError("official package is missing prefix/")
+    libpython = prefix / "lib" / f"libpython{lock['python']['major_minor']}.so"
+    note = android_note(libpython, str(context.toolchain.readelf))
+    ndk = read_json_object(TOOLCHAIN_LOCK)["upstream_ndk"]
+    if (
+        not note
+        or note["api_level"] != context.build.android_api.level
+        or note["ndk_version"] != ndk["release"]
+        or note["ndk_build_number"] != context.build.ndk.split(".")[-1]
+        or lock["producer"]["ndk"] != context.build.ndk
+    ):
+        raise RuntimeError(
+            f"Official libpython API or NDK differs from the target: {note}"
+        )
     if (prefix / "bin").exists():
         # The embedding package ships no executables. A bin/ payload would change
         # both the launcher story and the license obligations.
@@ -376,7 +415,9 @@ def assemble_full(context: BuildContext, source: PrefixSource) -> dict[str, Any]
         )
         config_vars_source = sysconfig_vars_json(install, python_mm)
         pip = install_bundled_pip(install, python_mm)
-        licenses = _install_licenses(install, license_versions(python_version))
+        licenses = _install_licenses(
+            install, license_versions(python_version, build.recipe_lock)
+        )
         runpaths = set_relative_runpaths(
             install, str(context.toolchain.patchelf), str(context.toolchain.readelf)
         )

@@ -7,7 +7,7 @@
       "spdx": ["Python-2.0", "CNRI-Python"],
       "file": "LICENSE.cpython.txt",
       "origin": "LICENSE in the CPython source distribution",
-      "also_in_payload": "install/lib/python3.14/LICENSE.txt"
+      "also_in_payload": "install/lib/python{python_mm}/LICENSE.txt"
     },
     {
       "component": "expat",
@@ -81,7 +81,7 @@
       "component": "pip",
       "spdx": ["MIT"],
       "file": null,
-      "origin": "pip and all of its vendored packages carry their own license files inside the payload, under lib/python3.14/site-packages/pip-*.dist-info/licenses/",
+      "origin": "pip and all of its vendored packages carry their own license files inside the payload, under lib/python{python_mm}/site-packages/pip-*.dist-info/licenses/",
       "linkage": "installed into site-packages from the distribution's own ensurepip wheel"
     },
     {
@@ -89,7 +89,7 @@
       "spdx": ["Python-2.0"],
       "file": null,
       "origin": "cpython-android/python.c is modelled on CPython's Programs/python.c and is covered by LICENSE.cpython.txt",
-      "linkage": "bin/python3.14"
+      "linkage": "bin/python{python_mm}"
     },
     {
       "component": "android-system-libraries",

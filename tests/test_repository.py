@@ -7,8 +7,16 @@ nobody could run them without pushing. They are the same checks.
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from pythonbuild.assemble import license_versions, stamp_versions
+from pythonbuild.assemble import (
+    _install_licenses,
+    _normalize_host_paths,
+    license_versions,
+    stamp_versions,
+)
+from pythonbuild.dependencies import file_prefix_map_override, ndk_override
 from pythonbuild.targets import DEFAULT_BUILD_OPTION, get_build, load_builds
 from pythonbuild.utils import read_json_object
 from tests.support import ROOT
@@ -18,6 +26,41 @@ class BuildTableTest(unittest.TestCase):
     def setUp(self) -> None:
         self.builds = load_builds()
 
+    def test_source_driver_override_records_the_original_ndk(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "android-env.sh"
+            script.write_text("ndk_version=27.3.13750724\n")
+            build = get_build("aarch64-linux-android@3.15")
+            applied = ndk_override(build.ndk).apply(root)
+            self.assertEqual(applied["was"], "ndk_version=27.3.13750724")
+            self.assertEqual(script.read_text().strip(), f"ndk_version={build.ndk}")
+            script.write_text("")
+            with self.assertRaises(RuntimeError):
+                ndk_override(build.ndk).apply(root)
+
+    def test_symlinked_ndk_uses_one_canonical_debug_mapping(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "r30"
+            real.mkdir()
+            alias = root / "sdk-ndk"
+            alias.symlink_to(real, target_is_directory=True)
+            mapping = ((str(alias), "/ndk"),)
+            self.assertEqual(
+                file_prefix_map_override(mapping),
+                file_prefix_map_override(((str(real), "/ndk"),)),
+            )
+            payload = root / "payload"
+            payload.mkdir()
+            flags = payload / "flags"
+            flags.write_text(f"{alias}/bin {real}/lib")
+            _normalize_host_paths(payload, mapping)
+            self.assertEqual(flags.read_text(), "/ndk/bin /ndk/lib")
+            (payload / "binary").write_bytes(b"\x7fELF\xff" + str(real).encode())
+            with self.assertRaisesRegex(RuntimeError, "host directory"):
+                _normalize_host_paths(payload, mapping)
+
     def test_the_table_declares_builds(self) -> None:
         self.assertTrue(self.builds)
 
@@ -26,6 +69,22 @@ class BuildTableTest(unittest.TestCase):
         for name, build in sorted(self.builds.items()):
             with self.subTest(build=name):
                 lock = read_json_object(build.input_lock_path())
+                self.assertEqual(get_build(name), build)
+                self.assertEqual(
+                    lock["python"]["version"].rsplit(".", 1)[0], build.series
+                )
+                tools = read_json_object(ROOT / "config/toolchain.lock.json")
+                if build.from_upstream_prebuilt:
+                    self.assertEqual(build.ndk, tools["upstream_ndk"]["revision"])
+                    self.assertEqual(build.ndk, lock["producer"]["ndk"])
+                else:
+                    self.assertEqual(build.ndk, tools["ndk"]["revision"])
+                    env = read_json_object(build.recipe_lock)["environment"]
+                    self.assertEqual(build.ndk, env["ndk"])
+                    self.assertEqual(build.android_api.level, env["ANDROID_API_LEVEL"])
+                    self.assertEqual(
+                        build.recipe_lock, ROOT / lock["build_flow"]["dependency_lock"]
+                    )
                 self.assertEqual(lock["target"]["android_api"], build.android_api.level)
                 self.assertEqual(lock["target"]["triple"], build.triple)
                 self.assertEqual(lock["target"]["build_option"], build.build_option)
@@ -39,17 +98,19 @@ class BuildTableTest(unittest.TestCase):
         flagships = [
             b for b in self.builds.values() if b.build_option == DEFAULT_BUILD_OPTION
         ]
-        self.assertEqual(len(flagships), 1)
+        self.assertCountEqual([b.series for b in flagships], ["3.14", "3.15"])
 
     def test_the_flagship_carries_no_marker_and_the_others_do(self) -> None:
         for build in self.builds.values():
             with self.subTest(build=build.name):
                 if build.build_option == DEFAULT_BUILD_OPTION:
-                    self.assertEqual(build.name, build.triple)
+                    self.assertEqual(build.name.split("@")[0], build.triple)
                     self.assertEqual(build.artifact_infix, build.triple)
                     self.assertEqual(build.metadata_build_options, "")
                 else:
-                    self.assertEqual(build.name, f"{build.triple}:{build.build_option}")
+                    self.assertEqual(
+                        build.name.split("@")[0], f"{build.triple}:{build.build_option}"
+                    )
                     self.assertEqual(
                         build.artifact_infix, f"{build.triple}-{build.build_option}"
                     )
@@ -68,7 +129,7 @@ class BuildTableTest(unittest.TestCase):
 
     def test_each_build_has_its_own_catalog(self) -> None:
         # uv's key cannot tell two Android builds apart, so they must not share one.
-        catalogs = [build.uv_catalog for build in self.builds.values()]
+        catalogs = [(build.series, build.uv_catalog) for build in self.builds.values()]
         self.assertEqual(len(catalogs), len(set(catalogs)))
 
     def test_an_unknown_build_names_the_known_ones(self) -> None:
@@ -78,6 +139,24 @@ class BuildTableTest(unittest.TestCase):
 
 
 class LicenseManifestTest(unittest.TestCase):
+    def test_mpdecimal_license_follows_the_installed_extension(self) -> None:
+        for series, native in (("3.14", True), ("3.15", False)):
+            with TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                if native:
+                    ext = root / f"lib/python{series}/lib-dynload/_decimal.cpython.so"
+                    ext.parent.mkdir(parents=True)
+                    ext.touch()
+                record = _install_licenses(root, license_versions(series + ".1"))
+                manifest = read_json_object(root / record["manifest"])
+                self.assertEqual(
+                    "mpdecimal" in {c["component"] for c in manifest["components"]},
+                    native,
+                )
+                self.assertEqual(
+                    (root / record["root"] / "LICENSE.mpdecimal.txt").exists(), native
+                )
+
     def test_the_manifest_and_the_shipped_texts_agree(self) -> None:
         # The assembler enforces this too, but only after a full build.
         root = ROOT / "licenses"

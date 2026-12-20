@@ -390,6 +390,21 @@ class HistoryTest(unittest.TestCase):
                 {"aarch64-linux-android": 34, "aarch64-linux-android-upstream": 24},
             )
 
+    def test_floor_history_keeps_the_series_separate(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.write(root, "20260728", "aarch64-linux-android", 34)
+            first = next((root / "20260728").glob("*.json"))
+            (first.parent / "other.json").write_text(
+                first.read_text()
+                .replace(VERSION, "3.15.3")
+                .replace('"android_api_level": 34', '"android_api_level": 36')
+            )
+            self.assertEqual(
+                shipped_api_levels("20260728", root=root),
+                {"aarch64-linux-android": 34, "aarch64-linux-android@3.15": 36},
+            )
+
     def test_a_failed_receipt_is_not_history(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

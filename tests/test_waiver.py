@@ -167,6 +167,19 @@ class PinsOnlyTest(unittest.TestCase):
     def test_a_bump_moves_the_lock_and_the_measured_floor(self) -> None:
         self.assertTrue(pins_only(targets(), targets(lock="cpython-3.14.7", level=35)))
 
+    def test_series_and_toolchain_changes_are_not_patch_bumps(self) -> None:
+        before, after = targets(), targets()
+        for table, patch in ((before, "3.15.2"), (after, "3.15.3")):
+            table["android"]["aarch64-linux-android"]["additional_series"] = {
+                "3.15": {"default": f"config/source/cpython-{patch}.lock.json"}
+            }
+        self.assertTrue(pins_only(before, after))
+        self.assertFalse(pins_only(targets(), after))
+        after["android"]["aarch64-linux-android"]["build_options"]["default"]["ndk"] = (
+            "30.0.16248370"
+        )
+        self.assertFalse(pins_only(before, after))
+
     def test_nothing_moved(self) -> None:
         self.assertTrue(pins_only(targets(), targets()))
 

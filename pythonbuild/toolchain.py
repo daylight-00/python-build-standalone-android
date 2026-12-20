@@ -112,7 +112,7 @@ def _ndk_search_paths(revision: str) -> list[Path]:
 def resolve_ndk(revision: str) -> Path:
     for candidate in _ndk_search_paths(revision):
         if (candidate / "toolchains/llvm/prebuilt").is_dir():
-            if candidate.name != revision and _ndk_revision(candidate) != revision:
+            if _ndk_revision(candidate) != revision:
                 continue
             return candidate
     searched = "\n  ".join(str(path) for path in _ndk_search_paths(revision))
@@ -179,7 +179,9 @@ def resolve_patchelf(lock: dict[str, Any], cache: Path = DEFAULT_CACHE) -> Path:
 
 def resolve_toolchain(build: Build, cache: Path = DEFAULT_CACHE) -> Toolchain:
     lock = read_json_object(TOOLCHAIN_LOCK)
-    revision = lock["ndk"]["revision"]
+    revision = lock["upstream_ndk" if build.from_upstream_prebuilt else "ndk"][
+        "revision"
+    ]
     if revision != build.ndk:
         raise RuntimeError(
             f"build {build.name} pins NDK {build.ndk} but the toolchain lock pins {revision}"

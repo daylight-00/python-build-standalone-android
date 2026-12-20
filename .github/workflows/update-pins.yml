@@ -69,9 +69,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(uv run python -c "
-          from pythonbuild.targets import get_build
+          from pythonbuild.targets import load_builds
           from pythonbuild.utils import read_json_object
-          print(read_json_object(get_build('aarch64-linux-android').input_lock_path())['python']['version'])
+          print('-'.join(sorted({read_json_object(b.input_lock_path())['python']['version'] for b in load_builds().values()})))
           ")
           branch="pins/cpython-$version"
           # The weekly run finds the same bump every week until somebody merges it.
@@ -85,7 +85,7 @@ jobs:
           git add -A config ci-targets.yaml
           git commit -m "chore(pins): follow CPython $version
 
-          Both builds read their input from the same python.org release directory, so one bump moves the source tarball and the official Android package together. The dependency set is re-read from the new source's Android/android.py rather than carried over: its versions are CPython's choice, not this project's.
+          Both builds read their input from the same python.org release directory, so one bump moves the source tarball and the official Android package together. The dependency set is re-read from the new source's Android driver rather than carried over: its versions are CPython's choice, not this project's.
 
           The API floor is not touched here. It is measured, and the api-level workflow re-measures it because config/ changed."
           git push -u origin "$branch"

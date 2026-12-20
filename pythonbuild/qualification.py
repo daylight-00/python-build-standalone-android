@@ -18,7 +18,7 @@ from typing import Any
 
 from .artifacts import ArtifactName, parse
 from .qualify import evaluate
-from .targets import ROOT, Build
+from .targets import ROOT, Build, series_key
 from .utils import read_json_object
 
 QUALIFICATION_ROOT = ROOT / "qualification"
@@ -93,7 +93,11 @@ def _passing_api_levels(directory: Path) -> dict[str, int]:
             "android_api_level"
         )
         if level is not None:
-            levels[described.artifact_infix] = int(level)
+            levels[
+                series_key(
+                    described.artifact_infix, described.version.rsplit(".", 1)[0]
+                )
+            ] = int(level)
     return levels
 
 

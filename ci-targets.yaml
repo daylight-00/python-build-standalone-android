@@ -12,27 +12,31 @@
 # and carries no marker in artifact names.
 #
 # The API level below is declared rather than derived, but it is not argued: the
-# rule each policy names is measured by `./resolve-api-level.py`, and a weekly
-# workflow fails when a declaration here has gone stale. The Python version is
-# not declared at all — it comes from the input lock, which names it in its path
-# and again in its contents.
+# default floor is measured per series by `./resolve-api-level.py`. The official
+# package's ELF note supplies the upstream floor. Each input lock pins a patch
+# release. Unqualified target names keep selecting 3.14.
 
 android:
   aarch64-linux-android:
     arch: aarch64
     abi: arm64-v8a
     libc: bionic
-    ndk: "27.3.13750724"
+
+    additional_series:
+      "3.15":
+        default: config/source/cpython-3.15.3.lock.json
+        upstream: config/upstream/cpython-3.15.3-aarch64-linux-android.lock.json
 
     build_options:
       default:
+        ndk: "30.0.16248370"
         # Built from CPython source together with all six pinned dependency
         # recipes, so the build controls its own OpenSSL and time zone defaults.
         producer: cpython-source
         input_lock: config/source/cpython-3.14.11.lock.json
 
         android_api:
-          level: 34
+          level: 36
           policy: last-api-affecting-cpython-configure
           rationale: >-
             The highest API level whose Bionic additions change what CPython's
@@ -48,6 +52,7 @@ android:
         uv_catalog: download-metadata.json
 
       upstream:
+        ndk: "27.3.13750724"
         # The official Python.org Android package, re-assembled. CPython and
         # native dependency bytes are exactly the official ones.
         producer: upstream-prebuilt

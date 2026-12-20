@@ -25,13 +25,13 @@ import sys
 from pathlib import Path
 
 from pythonbuild.api_level import Resolution, decisions, resolve
+from pythonbuild.dependencies import ndk_override
 from pythonbuild.downloads import DEFAULT_CACHE, acquire
 from pythonbuild.logging import log, set_logger
 from pythonbuild.targets import get_build
 from pythonbuild.toolchain import resolve_ndk, supported_api_levels
+from pythonbuild.upstream import android_driver
 from pythonbuild.utils import read_json_object, run_logged
-
-ANDROID_DRIVER = "Android/android.py"
 
 
 def extract_source(archive: Path, destination: Path) -> Path:
@@ -53,7 +53,7 @@ def driver(
     source: Path, cross_build: Path, environment: dict[str, str], *args: str
 ) -> None:
     run_logged(
-        [sys.executable, str(source / ANDROID_DRIVER), *args],
+        [sys.executable, str(android_driver(source)), *args],
         f"android.py {' '.join(args)}",
         cwd=source,
         env={**environment, "CROSS_BUILD_DIR": str(cross_build)},
@@ -82,7 +82,7 @@ class Configurer:
             [str(toolchain_bin), self.environment.get("PATH", "")]
         )
         self.environment.pop("PKG_CONFIG_PATH", None)
-        self.environment.setdefault("ANDROID_HOME", str(sdk_root))
+        self.environment["ANDROID_HOME"] = str(sdk_root)
         self.cache: dict[int, dict[str, str]] = {}
 
     def prepare_build_python(self) -> None:
@@ -147,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     build = get_build(args.target)
+    if build.from_upstream_prebuilt:
+        parser.error("upstream inherits the API level of the official package")
     set_logger("api-level")
     ndk = resolve_ndk(build.ndk)
     # The search bounds are the toolchain's own, so neither is a number typed
@@ -155,10 +157,11 @@ def main(argv: list[str] | None = None) -> int:
     ndk_max = levels.stop - 1
     log(f"NDK {build.ndk} compiles for API {levels.start} through {ndk_max}")
 
-    workspace = args.workspace.resolve()
+    workspace = args.workspace.resolve() / build.series / Path(build.input_lock).stem
     lock = read_json_object(build.input_lock_path())
     archive = acquire(lock["source_archive"], args.cache, what="CPython source")
     source = extract_source(archive, workspace / "source")
+    ndk_override(build.ndk).apply(android_driver(source).parent)
 
     toolchain_bin = next((ndk / "toolchains/llvm/prebuilt").iterdir()) / "bin"
     # android.py insists on ANDROID_HOME. Inferring it from the NDK this project

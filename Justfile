@@ -1,4 +1,4 @@
-# Build the archive family for one build, named `triple` or `triple:option`.
+# Build the archive family for one build, named `triple[:option][@series]`.
 build target tag:
   uv run ./build.py --target {{target}} --tag {{tag}}
 
@@ -15,6 +15,10 @@ build-reproducible target tag:
 # Generate the uv download-metadata catalog from a build receipt.
 catalog target tag:
   uv run ./generate-catalog.py --target {{target}} --tag {{tag}}
+
+# Generate one release catalog per build option across all Python series.
+catalog-all tag:
+  uv run ./generate-catalog.py --all --tag {{tag}}
 
 # Confirm a committed device receipt covers the artifacts just built.
 check-qualification target tag:

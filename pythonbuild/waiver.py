@@ -51,6 +51,7 @@ WAIVABLE = (
     # the ones the pinned CPython's Android/android.py names, so it moves with
     # the CPython pin rather than independently.
     "config/source/dependency-recipes.lock.json",
+    "config/source/dependency-recipes-3.15.lock.json",
     # Receipts accumulate; a new one cannot invalidate a build. fnmatch's `*`
     # crosses `/`, so this covers the per-tag directories too.
     "qualification/*",
@@ -114,6 +115,9 @@ def pins_only(before: dict[str, Any], after: dict[str, Any]) -> bool:
     def stripped(document: dict[str, Any]) -> dict[str, Any]:
         result = copy.deepcopy(document)
         for triple in result.get("android", {}).values():
+            for options in triple.get("additional_series", {}).values():
+                for option in options:
+                    options[option] = None
             for build in triple.get("build_options", {}).values():
                 build.pop("input_lock", None)
                 build.get("android_api", {}).pop("level", None)

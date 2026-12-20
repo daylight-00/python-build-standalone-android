@@ -5,7 +5,7 @@ follows from whichever version is pinned:
 
 - the official Android package lives in the same directory as the source tarball,
   so one discovery covers both builds;
-- the dependency set is not chosen here at all. ``Android/android.py`` names the
+- the dependency set is not chosen here at all. The Android driver names the
   exact release assets its own build unpacks, and the source build compiles those
   same versions, so the set is read out of the pinned source rather than tracked
   separately. Bumping OpenSSL because a newer one exists would leave the
@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 INDEX = "https://www.python.org/ftp/python/"
@@ -30,7 +31,7 @@ INDEX = "https://www.python.org/ftp/python/"
 # directories yields released patches and nothing else.
 _DIRECTORY = r'href="({series}\.(\d+))/"'
 
-# The list literal in Android/android.py's unpack_deps, as `name-version-build`.
+# The list literal in the Android driver's unpack_deps, as `name-version-build`.
 _COMPONENT = re.compile(r'"([a-z0-9]+)-([0-9][0-9A-Za-z.]*)-(\d+)"')
 
 
@@ -105,7 +106,7 @@ def dependency_components(android_py: str) -> list[Component]:
     a CPython bump carries its dependency set with it.
     """
     if "def unpack_deps" not in android_py:
-        raise RuntimeError("Android/android.py has no unpack_deps to read")
+        raise RuntimeError("Android driver has no unpack_deps to read")
     body = android_py.split("def unpack_deps", 1)[1].split("]", 1)[0]
     found = [
         Component(name=name, version=version, build=build)
@@ -143,9 +144,21 @@ def components_differ(
     return problems
 
 
+ANDROID_DRIVERS = ("Android/android.py", "Platforms/Android/__main__.py")
+
+
+def android_driver(source: Path) -> Path:
+    for name in ANDROID_DRIVERS:
+        if (source / name).is_file():
+            return source / name
+    raise RuntimeError(f"No CPython Android driver in {source}")
+
+
 __all__ = [
+    "ANDROID_DRIVERS",
     "INDEX",
     "Component",
+    "android_driver",
     "android_package",
     "components_differ",
     "dependency_components",

@@ -108,17 +108,9 @@ jobs:
 
       - run: uv sync
 
-      # Assigned to a variable first: `echo "x=$(cmd)"` reports echo's exit
-      # status, so a failing cmd would leave an empty output and a green step.
-      - name: Resolve the pinned NDK
-        id: pins
-        run: |
-          ndk=$(jq -er '.ndk.revision' config/toolchain.lock.json)
-          echo "ndk=$ndk" >> "$GITHUB_OUTPUT"
-
       - name: Install the pinned NDK
         run: |
-          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;${{ steps.pins.outputs.ndk }}"
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;${{ matrix.ndk }}"
 
       # The source build's workspace reaches a couple of gigabytes and is
       # rebuilt from scratch each run anyway; only the pinned inputs are cached.
@@ -165,11 +157,6 @@ jobs:
           uv run ./check-qualification.py --target ${{ matrix.build }} --tag "$TAG" \
             $WAIVER --report "dist/${{ matrix.artifact }}.qualification.json"
 
-      - name: Generate the uv catalog
-        env:
-          TAG: ${{ inputs.tag }}
-        run: uv run ./generate-catalog.py --target ${{ matrix.build }} --tag "$TAG"
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
@@ -182,7 +169,7 @@ jobs:
 
   publish:
     name: publish
-    needs: build
+    needs: [matrix, build]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -207,6 +194,8 @@ jobs:
       # release is qualified when every build in it was, whatever was asked for.
       - name: Determine whether this release is device-qualified
         id: channel
+        env:
+          MATRIX: ${{ needs.matrix.outputs.builds }}
         run: |
           # `bash -e` alone does not fail a pipeline whose first command fails, so
           # a jq that could not read a verdict would have counted as nothing.
@@ -219,8 +208,10 @@ jobs:
           total=$(find incoming -name '*.qualification.json' | wc -l)
           qualified=$(find incoming -name '*.qualification.json' -print0 \
             | xargs -0 -r jq -r 'select(.device_qualified == true) | .build' | wc -l)
-          if [ "$total" -eq 0 ]; then
-            echo "no qualification verdicts were recorded" >&2
+          expected=$(jq -r '.include[].build' <<< "$MATRIX" | sort)
+          actual=$(find incoming -name '*.qualification.json' -print0 | xargs -0 -r jq -r '.build' | sort)
+          if [ "$total" -eq 0 ] || [ "$actual" != "$expected" ]; then
+            echo "qualification verdicts do not match the build matrix" >&2
             exit 1
           fi
           if [ "$qualified" -lt "$total" ]; then
@@ -232,11 +223,12 @@ jobs:
           fi
 
       - name: Collect the release assets
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           mkdir -p dist
           find incoming -name '*.tar.zst' -o -name '*.tar.gz' | xargs -I{} cp {} dist/
-          find incoming -name 'download-metadata*.json' -o -name 'latest-release.json' \
-            | xargs -I{} cp {} dist/
+          uv run ./generate-catalog.py --all --tag "$TAG" --dist-dir incoming
           cd dist && sha256sum *.tar.zst *.tar.gz | sort -k2 > SHA256SUMS
           cat SHA256SUMS
 

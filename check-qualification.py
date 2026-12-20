@@ -149,7 +149,7 @@ def consider_waiver(
     if previous is None:
         basis = waiver.NEVER_RUN
         reason = "no earlier release was ever qualified on a device"
-    elif build.artifact_infix not in levels:
+    elif build.series_infix not in levels:
         basis = waiver.NEVER_RUN
         reason = (
             f"{previous} has no passing receipt for {build.name}, so this build "
@@ -159,7 +159,7 @@ def consider_waiver(
         changed = changed_since(previous)
         assessment = waiver.assess(
             previous_tag=previous,
-            previous_api_level=levels[build.artifact_infix],
+            previous_api_level=levels[build.series_infix],
             declared_api_level=build.android_api.level,
             changed_paths=changed,
             also_waivable=(
@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     build = get_build(args.target)
 
-    pattern = f"*+{args.tag}-{build.artifact_infix}.build.json"
+    pattern = f"cpython-{build.series}.*+{args.tag}-{build.artifact_infix}.build.json"
     receipts = sorted(args.dist_dir.glob(pattern))
     if len(receipts) != 1:
         print(f"expected exactly one build receipt matching {pattern}", file=sys.stderr)

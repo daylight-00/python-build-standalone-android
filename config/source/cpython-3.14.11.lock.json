@@ -7,8 +7,8 @@
     "arch": "aarch64",
     "abi": "arm64-v8a",
     "libc": "bionic",
-    "android_api": 34,
-    "android_api_source": "the last API level whose Bionic additions reach CPython's AC_CHECK_FUNCS list"
+    "android_api": 36,
+    "android_api_source": "lowest API level matching CPython configure decisions at the latest API supported by the pinned LTS NDK"
   },
   "python": {
     "implementation": "cpython",

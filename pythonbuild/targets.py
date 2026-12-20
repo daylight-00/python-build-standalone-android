@@ -1,6 +1,6 @@
 """The target table from ci-targets.yaml.
 
-A ``Build`` is one releasable thing: a triple plus a build option. The triple
+A ``Build`` is one releasable thing: a series, triple and build option. The triple
 says what the device must provide; the build option says how the distribution
 was produced. ``default`` is the flagship and carries no marker in artifact
 names, following upstream's treatment of its blessed build.
@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parent.parent
 TARGETS_FILE = ROOT / "ci-targets.yaml"
 
 DEFAULT_BUILD_OPTION = "default"
+
+
+def series_key(name: str, series: str) -> str:
+    return name if series == "3.14" else f"{name}@{series}"
 
 
 @dataclass(frozen=True)
@@ -47,13 +51,26 @@ class Build:
     android_api: AndroidApi
     runtime_data: dict[str, Any]
     uv_catalog: str
+    series: str = "3.14"
 
     @property
     def name(self) -> str:
         """How this build is referred to on a command line."""
-        if self.build_option == DEFAULT_BUILD_OPTION:
-            return self.triple
-        return f"{self.triple}:{self.build_option}"
+        base = (
+            self.triple
+            if self.build_option == DEFAULT_BUILD_OPTION
+            else f"{self.triple}:{self.build_option}"
+        )
+        return series_key(base, self.series)
+
+    @property
+    def recipe_lock(self) -> Path:
+        suffix = "" if self.series == "3.14" else f"-{self.series}"
+        return ROOT / f"config/source/dependency-recipes{suffix}.lock.json"
+
+    @property
+    def series_infix(self) -> str:
+        return series_key(self.artifact_infix, self.series)
 
     @property
     def artifact_infix(self) -> str:
@@ -83,16 +100,21 @@ class Build:
 
 
 def _build(
-    triple: str, triple_entry: dict[str, Any], option: str, entry: dict[str, Any]
+    triple: str,
+    triple_entry: dict[str, Any],
+    option: str,
+    entry: dict[str, Any],
+    series: str = "3.14",
 ) -> Build:
     api = entry["android_api"]
     return Build(
         triple=triple,
+        series=series,
         build_option=option,
         arch=triple_entry["arch"],
         abi=triple_entry["abi"],
         libc=triple_entry["libc"],
-        ndk=str(triple_entry["ndk"]),
+        ndk=str(entry["ndk"]),
         producer=entry["producer"],
         input_lock=entry["input_lock"],
         android_api=AndroidApi(
@@ -113,12 +135,22 @@ def load_builds(path: Path = TARGETS_FILE) -> dict[str, Build]:
             for option, entry in triple_entry["build_options"].items():
                 build = _build(triple, triple_entry, option, entry)
                 builds[build.name] = build
+                for series, locks in triple_entry.get("additional_series", {}).items():
+                    other = _build(
+                        triple,
+                        triple_entry,
+                        option,
+                        dict(entry, input_lock=locks[option]),
+                        series,
+                    )
+                    builds[other.name] = other
     return builds
 
 
 def get_build(name: str, path: Path = TARGETS_FILE) -> Build:
-    """Resolve ``triple`` or ``triple:option`` to a build."""
+    """Resolve ``triple[:option][@series]`` to a build."""
     builds = load_builds(path)
+    name = name.removesuffix("@3.14")
     if name in builds:
         return builds[name]
     known = ", ".join(sorted(builds))
