@@ -2,8 +2,8 @@
   "bound_artifacts": [
     {
       "filename": "cpython-3.14.11+20261220-aarch64-linux-android-full.tar.zst",
-      "sha256": "aff36541dea8fd28d1079dca3ad3ef7aa29edd56359b9f946fc64b34739d04fe",
-      "size_bytes": 25644869
+      "sha256": "8df744680416cd2e73e7df00950365dffe7901ea1d0f98272701495e8c64f0fb",
+      "size_bytes": 25645002
     },
     {
       "filename": "cpython-3.14.11+20261220-aarch64-linux-android-install_only.tar.gz",
@@ -132,14 +132,14 @@
     },
     "identity": {
       "android_api_level": 36,
-      "base_prefix": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/runtime/python",
-      "executable": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/runtime/python/bin/python3.14",
+      "base_prefix": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/runtime/python",
+      "executable": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/runtime/python/bin/python3.14",
       "ext_suffix": ".cpython-314-aarch64-linux-android.so",
       "multiarch": "aarch64-linux-android",
       "pass": true,
       "paths_within_prefix": true,
       "platform": "android-36-arm64_v8a",
-      "prefix": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/runtime/python",
+      "prefix": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/runtime/python",
       "soabi": "cpython-314-aarch64-linux-android",
       "version": "3.14.11"
     },
@@ -149,18 +149,18 @@
     "pip": {
       "pass": true,
       "stderr": "",
-      "stdout": "pip 26.3 from /data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/runtime/python/lib/python3.14/site-packages/pip (python 3.14)"
+      "stdout": "pip 26.3 from /data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/runtime/python/lib/python3.14/site-packages/pip (python 3.14)"
     },
     "relocated_identity": {
       "android_api_level": 36,
-      "base_prefix": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/relocated/a/deeper/path/python",
-      "executable": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/relocated/a/deeper/path/python/bin/python3.14",
+      "base_prefix": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/relocated/a/deeper/path/python",
+      "executable": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/relocated/a/deeper/path/python/bin/python3.14",
       "ext_suffix": ".cpython-314-aarch64-linux-android.so",
       "multiarch": "aarch64-linux-android",
       "pass": true,
       "paths_within_prefix": true,
       "platform": "android-36-arm64_v8a",
-      "prefix": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/relocated/a/deeper/path/python",
+      "prefix": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/relocated/a/deeper/path/python",
       "soabi": "cpython-314-aarch64-linux-android",
       "version": "3.14.11"
     },
@@ -194,7 +194,7 @@
       "pass": true,
       "returncode": 0,
       "stderr": "",
-      "stdout": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/runtime/python"
+      "stdout": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/runtime/python"
     },
     "venv": {
       "pass": true,
@@ -203,14 +203,14 @@
     },
     "venv_identity": {
       "android_api_level": 36,
-      "base_prefix": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/runtime/python",
-      "executable": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/state/venv/bin/python",
+      "base_prefix": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/runtime/python",
+      "executable": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/state/venv/bin/python",
       "ext_suffix": ".cpython-314-aarch64-linux-android.so",
       "multiarch": "aarch64-linux-android",
       "pass": true,
       "paths_within_prefix": false,
       "platform": "android-36-arm64_v8a",
-      "prefix": "/data/data/com.termux/files/home/.pbs-315.Q7ebs2Yf/tmp/qualify-_rqe6cju/state/venv",
+      "prefix": "/data/data/com.termux/files/home/.pbs-release.FyhsyuE5/tmp/qualify-hmjucuqj/state/venv",
       "soabi": "cpython-314-aarch64-linux-android",
       "version": "3.14.11"
     }
