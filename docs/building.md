@@ -1,19 +1,20 @@
 # Building
 
-Build a distribution yourself. Everything here runs on `linux-x86_64`, the only release host; see [Toolchain](technotes.md#toolchain).
+Build and validate archives on `linux-x86_64`, the [release host](technotes.md#toolchain). Run the device checks separately in Termux.
 
 ## What You Need
 
 - **[uv](https://docs.astral.sh/uv/)** — manages the Python and the pinned dependencies; nothing else is installed globally.
 - **Android NDK** — at the revision `config/toolchain.lock.json` pins; the build prints the `sdkmanager` line to install it if it cannot find one.
 - **Resources** — roughly 4 GB of disk and an hour or two of CPU for a source build.
-- **`upstream`** — repackages an archive, so it needs neither the NDK's compiler nor that much time; it still uses the NDK's `readelf`, `strip`, and the pinned `patchelf`.
+- **`upstream`** — reuses the official CPython binaries. It still needs the NDK to compile the command-line executable and inspect and strip native libraries.
 
 ## Building
 
 ```console
-$ ./build.py --target aarch64-linux-android --tag $(date -u +%Y%m%d)
-$ ./build.py --target aarch64-linux-android:upstream --tag $(date -u +%Y%m%d)
+$ tag=$(date -u +%Y%m%d)
+$ ./build.py --target aarch64-linux-android --tag "$tag"
+$ ./build.py --target aarch64-linux-android:upstream --tag "$tag"
 ```
 
 - **Name** — `triple` or `triple:build-option`; the triple alone selects the flagship. `ci-targets.yaml` lists what exists, and `./ci-matrix.py` prints it.
@@ -30,19 +31,18 @@ Upstream's `build.py` takes `--target-triple`, `--options` and `--python`. Here:
 
 ```console
 $ ./validate-distribution.py dist/*.tar.zst dist/*.tar.gz
-$ just build-reproducible aarch64-linux-android <tag>
 ```
 
 - **Contract** — `validate-distribution.py` holds a finished archive to the `PYTHON.json` schema upstream's own reader enforces, the extension modules CPython says it built, the license texts against the manifest, and the member paths.
 - **Where it runs** — CI runs it on every build; it works on a downloaded release archive too.
-- **Reproducibility** — a property of the build, so proving it takes two; `build-reproducible` builds twice and compares.
+- **Reproducibility** — optionally run `just build-reproducible aarch64-linux-android "$tag"` to build twice and compare checksums. **This recipe removes `dist/` and `dist-second-build/` first.** Save any archives you want to keep.
 - **Umask** — CI also runs the second build under a different umask; see [Reproducibility](distributions.md#reproducibility).
 
 ## Qualifying on a Device
 
 CI has no Android runner, so the check that matters most happens out of band.
 
-- **Procedure** — copy `qualify.py` and the archives to a device and run it there with any Python 3; the exact commands for each build are in [`qualification/README.md`](../qualification/README.md).
+- **Procedure** — copy [`pythonbuild/qualify.py`](../pythonbuild/qualify.py) and the archives to a device and run the script with a Python that supports `tarfile.data_filter` (Python 3.12+ recommended); the exact commands for each build are in [`qualification/README.md`](../qualification/README.md).
 - **Receipt** — binds its findings to the exact archive bytes; commit it under `qualification/<tag>/`.
 - **Gate** — the release workflow refuses to publish unless a receipt covers every artifact by SHA-256, or the release is made [without one](technotes.md#releasing-without-one).
 - **Coverage** — `check-qualification.py` answers whether a committed receipt covers what you just built.

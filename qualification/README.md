@@ -14,7 +14,7 @@ qualification/<tag>/cpython-<version>-<triple>[-<build option>].json
 ## Producing One
 
 1. Build the release candidate for each build option.
-2. Copy [`pythonbuild/qualify.py`](../pythonbuild/qualify.py) and the archives to the device. It needs only the standard library.
+2. Copy [`pythonbuild/qualify.py`](../pythonbuild/qualify.py) and the archives to the device. The script uses the standard library only. Python 3.12 or newer is recommended for `tarfile.data_filter`. The repository root `qualify.py` is a symlink, so copy the linked file itself.
 3. Run it once per build, in Termux. The archive named first is the one executed; use the flavor the uv catalog points at. The rest are bound by hash.
 
 ```console
@@ -66,4 +66,4 @@ The device and the release gate evaluate the same probe results. The gate also c
 | runtime data | a trust store or time zone path the build compiled in does not resolve |
 
 - **Runtime data** — held to exactly what `ci-targets.yaml` says the build compiled in: a declared `openssldir` must resolve certificates, and a build with no time zone path is not asked for zones.
-- **Environment** — no `LD_LIBRARY_PATH`, so the relative `RUNPATH` does the work alone. The interpreter gets a caller-owned writable state root and nothing else from the shell, so a bug cannot hide behind the device's environment.
+- **Environment** — no `LD_LIBRARY_PATH`, so the relative `RUNPATH` does the work alone. The probe retains basic shell settings such as `PATH` and `HOME`, redirects temporary and cache files, and clears inherited CA and time zone overrides.

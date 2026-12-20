@@ -1,6 +1,6 @@
 # Distribution Archives
 
-The contract each archive keeps. Named for [upstream's document][pbs] so a consumer of those archives learns nothing new.
+The distributions follow the [python-build-standalone][pbs] archive format. Android-specific metadata is described under [PYTHON.json conformance](#pythonjson-conformance).
 
 ## Archive Contract
 
@@ -12,7 +12,7 @@ Layout and flavors follow [upstream's distribution archives][pbs-dist].
 verified input -> full -> install_only -> install_only_stripped
 ```
 
-- **Layout** — one `python/` root:
+- **Full archive** — the runtime lives under `python/install/`.
 
 ```
 python/
@@ -21,6 +21,7 @@ python/
 └── install/        a normal relocatable POSIX prefix
 ```
 
+- **Install-only archives** — the contents of `python/install/` move up to `python/`, so the executable is `python/bin/python3`. Both flavors omit `PYTHON.json` and `build/`.
 - **Compression** — `full` is `.tar.zst`; the install-only flavors are `.tar.gz`.
 - **Members** — deterministic ordering, normalized ownership and timestamps, no absolute or traversal paths, no hard links, only relative non-escaping symlinks.
 
@@ -124,7 +125,7 @@ Two files here are not original; a third restates a format:
 - **Texts** — committed at `licenses/` and copied into every archive, one plain-text file per component, as upstream does.
 - **Manifest** — `licenses/components.json` records each component's version, SPDX identifier, shipped text, and the text's origin; the assembler fails if manifest and shipped set disagree.
 - **Placement** — one directory off upstream, deliberately. Upstream's `python/licenses/` sits beside `python/install/`, which the install-only projection drops, so the flavor most consumers take would ship no third-party license text.
-- **Fix** — the files sit inside the prefix, so the projection lands them at `python/licenses/`, upstream's relative path, in every flavor; `license_path` names them.
+- **Fix** — the files sit inside the prefix, so the full archive carries them at `python/install/licenses/` and the install-only flavors carry them at `python/licenses/`; `license_path` names them.
 - **pip** — it and its vendored packages carry their own license files under `lib/python3.14/site-packages/pip-*.dist-info/licenses/`; no separate file ships.
 - **Bionic libraries** — `libc`, `libdl`, `libm`, and `liblog` come from the device and are only linked against, never distributed; no file ships.
 - **Version-true texts** — taken from the versions shipped, so several differ from upstream's: upstream's `LICENSE.liblzma.txt` carries the 0BSD terms XZ Utils adopted in 5.6, while the pinned xz is public domain.

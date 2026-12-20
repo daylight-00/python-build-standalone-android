@@ -1,59 +1,46 @@
 # Python Standalone Builds for Android
 
-Standalone, redistributable CPython for Android (Bionic), published in the shape of [astral-sh/python-build-standalone][pbs].
-
-## Highlights
-
-- **Upstream-compatible** — same archive roots, flavors, `PYTHON.json` metadata, artifact naming, and release model; existing consumers work unchanged.
-- **Portable** — a prefix relocates to any path.
-- **Reproducible** — archives are byte-identical across hosts.
-- **Gated** — a release is device-qualified by a receipt, or says it is not and stays off the default catalog. An opt-in `edge` channel follows the newest of either; see [Channels](docs/running.md#channels).
-- **Two builds** — a flagship compiled from source, and an `upstream` baseline for wider device coverage.
-
-## Getting Started
-
-With [uv](https://docs.astral.sh/uv/), where `<version>` is a CPython version the catalog lists:
-
-```console
-$ uv python install cpython-<version>-linux-aarch64-none \
-    --python-downloads-json-url \
-    https://raw.githubusercontent.com/daylight-00/python-build-standalone-android/latest-release/download-metadata.json
-```
-
-Or extract an archive from the [releases page][releases]:
-
-```console
-$ tar -xzf cpython-<version>+<tag>-aarch64-linux-android-install_only.tar.gz
-$ ./python/bin/python3
-```
-
-See [switching builds](docs/running.md#switching-builds-at-the-same-python-version) before replacing an existing uv installation. For HTTPS and local time zones, see [runtime data](docs/running.md#ca-certificates-and-time-zones).
+Relocatable CPython for the Android command line. The distributions follow [python-build-standalone][pbs] (PBS) conventions for archive layout, filenames and `PYTHON.json` metadata. Android adaptations cover Bionic, shared library lookup and the command-line interpreter.
 
 ## Builds
 
-One triple, `aarch64-linux-android` (`arm64-v8a`), with a build option per distribution:
+Both builds target `aarch64-linux-android` (`arm64-v8a`). Choose by Android version and the [API floor](docs/technotes.md#the-android-api-policy).
 
-| Build Option | Produced From | Minimum Android | uv Catalog |
+| Build | Minimum Android | Source | uv catalog |
 | --- | --- | --- | --- |
-| *(none)* — flagship | CPython source | 14 (API 34) | `download-metadata.json` |
-| `upstream` — baseline | the official Python.org Android package | 7.0 (API 24) | `download-metadata-upstream.json` |
+| `default` | 14 (API 34) | CPython source, with Termux's CA path | `download-metadata.json` |
+| `upstream` | 7.0 (API 24) | Official Python.org Android package with a CLI executable | `download-metadata-upstream.json` |
 
-- **Minimums** — neither is chosen here; each follows a stated rule, in [the API policy](docs/technotes.md#the-android-api-policy).
-- **Choosing** — [Choosing a Build](docs/running.md#choosing-a-build) says which to want.
+Device qualification runs in Termux on devices with 4 KiB pages. The minimum API is a build target. Device coverage is recorded separately. See [support boundaries](docs/status.md#not-supported) for 16 KiB page-size devices, native wheels and embedding.
+
+## Getting Started
+
+In Termux with [uv](https://docs.astral.sh/uv/), use the example as written on Android 14 or newer. On Android 7–13, change `suffix=` to `suffix=-upstream` before running it.
+
+```sh
+channel=latest-release
+suffix=
+base=https://raw.githubusercontent.com/daylight-00/python-build-standalone-android
+key=cpython-3.14-linux-aarch64-none
+root="$HOME/.local/share/pbs-android/$channel/python$suffix"
+uv python install --install-dir "$root" --no-bin "$key" \
+  --python-downloads-json-url "$base/$channel/download-metadata$suffix.json"
+py="$root/$key/bin/python3"
+"$py" -c 'import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())'
+```
+
+The example keeps each build and channel in a separate directory and leaves your shell's `python3` unchanged. Use `"$py"` in the same shell to run the selected interpreter. Expect `android-34-arm64_v8a` for `default` or `android-24-arm64_v8a` for `upstream`.
+
+- [Install from an archive](docs/running.md#directly) to run without uv.
+- [Configure HTTPS and time zones](docs/running.md#ca-certificates-and-time-zones) for your environment.
+- [Choose a channel](docs/running.md#channels). The default follows device-qualified releases. Opt into `edge` for the newest release, which may lack device verification.
 
 ## Documentation
 
-- [`docs/running.md`](docs/running.md) — obtaining and running distributions
-- [`docs/building.md`](docs/building.md) — building, checking, and qualifying
-- [`docs/quirks.md`](docs/quirks.md) — where Android differs from a POSIX host
-- [`docs/technotes.md`](docs/technotes.md) — why the build is the way it is
-- [`docs/distributions.md`](docs/distributions.md) — the archive contract and its metadata
-- [`docs/status.md`](docs/status.md) — what is supported, and what deliberately is not
+[Running](docs/running.md) · [Building](docs/building.md) · [Android quirks](docs/quirks.md) · [Technical notes](docs/technotes.md) · [Archive format](docs/distributions.md) · [Project status](docs/status.md)
 
 ## License
 
-- **This repository** — MIT, except two files that say where they came from.
-- **Distributions** — carry third-party code under its own terms, such as CPython and OpenSSL; see [Licensing](docs/distributions.md#licensing).
+Repository code is [MIT](LICENSE) with [documented exceptions](docs/distributions.md#licensing). Distributed components carry their own licenses.
 
 [pbs]: https://github.com/astral-sh/python-build-standalone
-[releases]: https://github.com/daylight-00/python-build-standalone-android/releases

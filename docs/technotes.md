@@ -16,7 +16,7 @@ Matches upstream's own split:
 
 ```
 triple          what a device must provide      aarch64-linux-android
-build option    how the distribution was made   default | upstream | extended
+build option    how the distribution was made   default | upstream
 flavor          packaging                       full | install_only | install_only_stripped
 ```
 
@@ -26,11 +26,10 @@ flavor          packaging                       full | install_only | install_on
 | --- | --- | --- | --- |
 | `upstream` | the official Python.org Android package, re-assembled | 24 | published |
 | `default` | CPython source with all six pinned dependency recipes | 34 | published |
-| `extended` | `default` plus the additional dependencies upstream ships | 34 | planned |
 
 - **`default`** — the flagship; carries no marker in artifact names, as upstream's blessed build does.
 - **`upstream`** — a permanent baseline, not a stepping stone; its device coverage is inherited from, and is the responsibility of, the official package.
-- **`extended`** — what upstream's Linux distributions have and the official Android package does not: readline and ncurses for an editable REPL, Tk, uuid, Berkeley DB.
+- **Planned work** — `extended` is a proposal for additional dependencies such as readline and ncurses. Only the targets in [`ci-targets.yaml`](../ci-targets.yaml) are available.
 
 ## The Android API Policy
 
@@ -124,8 +123,8 @@ build    every module built as a shared object is in the distribution, and no ot
 device   every module configure said it built imports, builtins included
 ```
 
-- **No list to keep** — an `extended` build is held to readline and Tk the moment `configure` says `yes` to them.
-- **Why not probe `lib-dynload`** — importing whatever shipped proves that what shipped works; it cannot notice a module that stopped being built. The gate refuses a receipt that predates the derived probe for the same reason.
+- **No list to keep** — a new module enters the import check as soon as `configure` records `yes` for it.
+- **Why not probe `lib-dynload`** — importing whatever shipped proves that what shipped works; it misses builtins and shared modules lost during packaging. The gate refuses a receipt that predates the derived probe for the same reason.
 
 ## Following Upstream
 
@@ -165,12 +164,12 @@ $ ./update-pins.py --write    # move the pins to the newest patch of the series
 
 - **Why a device** — CI has no Android runner, so "does this actually run?" cannot be answered there.
 - **`qualify.py`** — runs on a device against a built archive and writes a receipt. Standard library only, because a device is not guaranteed to have anything else.
-- **Never raises** — a probe that cannot start is recorded as a failure rather than losing the receipt.
+- **Probe failures** — if the interpreter cannot start, the probe records a failure. Missing input archives stop the run before a receipt is written.
 - **The receipt records** — interpreter identity; every module `configure` said it built, importing; every shared library `dlopen`ed; a subprocess spawned; `pip` and `venv` exercised; the whole prefix copied to a deeper path and re-checked.
 - **Location** — `qualification/<tag>/cpython-<version>-<triple>[-<build option>].json`, named after the artifact stem so a directory says which Python each receipt qualified.
 - **The gate** — the release workflow refuses to publish unless a receipt covers **every artifact in the release by SHA-256**, or the waiver is allowed and the release goes out saying it is not device-qualified ([below](#releasing-without-one)).
 - **Evidence for bytes only** — a receipt names the bytes it covers, so one produced against an earlier build cannot be carried forward silently.
-- **Also checked** — the device's ABI is one this project releases for, and the interpreter reported the API level the build declares.
+- **Rechecking** — the gate verifies the device ABI and evaluates the probe results again against the release version and declared API level. A saved pass alone is insufficient.
 
 ### Releasing Without One
 
