@@ -28,8 +28,6 @@
     "dependency_binding": "the exact release assets pinned by CPython 3.14.11 Android/unpack_deps"
   },
   "runtime_data_defaults": {
-    "openssldir": "/data/data/com.termux/files/usr/etc/tls",
-    "tzpath": "/data/data/com.termux/files/usr/share/zoneinfo",
     "runtime_overridable": [
       "SSL_CERT_FILE",
       "SSL_CERT_DIR",

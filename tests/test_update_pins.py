@@ -38,7 +38,7 @@ class RecipePinTest(unittest.TestCase):
         unchanged = {**xz.sources()[0], "sha256": "old", "size_bytes": 10}
         lock = {
             "components": [
-                {"name": old.name, "source": old.sources()[0], "openssldir": "/tls"},
+                {"name": old.name, "source": old.sources()[0], "custom_option": "keep"},
                 {"name": xz.name, "source": unchanged},
             ]
         }
@@ -53,7 +53,7 @@ class RecipePinTest(unittest.TestCase):
         fetch.assert_called_once_with(new.sources()[0], Path())
         ssl, other = updated["components"]
         self.assertEqual(ssl["source"], archive.spec())
-        self.assertEqual(ssl["openssldir"], "/tls")
+        self.assertEqual(ssl["custom_option"], "keep")
         self.assertEqual(ssl["version"], new.version)
         self.assertEqual(other["source"], unchanged)
         self.assertEqual(other["build"], xz.build)

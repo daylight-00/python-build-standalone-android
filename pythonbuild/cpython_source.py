@@ -272,6 +272,7 @@ def prepare_source_prefix(
 
     dependency_prefix, dependencies = build_dependencies(
         workspace=workspace / "dependencies",
+        ca_fallback=runtime_data.get("ca_fallback"),
         cache=cache,
         ndk_revision=toolchain.revision,
         android_api=build.android_api.level,

@@ -6,7 +6,7 @@
     "repository": "https://github.com/beeware/cpython-android-source-deps",
     "commit": "f4c94a0",
     "driver": "build.sh <name> <version> <build> <host>",
-    "single_revision_rationale": "Every component is built from one recipe revision rather than from the tag that produced its published binary. Those tags are not contemporaneous: the older ones read the API level from a lowercase api_level variable that a caller setting ANDROID_API_LEVEL does not reach, and they pin different NDK revisions. Mixing them silently produced a dependency set at two different API levels. Since this build deliberately does not reproduce the published binaries — it changes the API level and OpenSSL's openssldir — matching each historical recipe matters less than the whole set being built the same way."
+    "single_revision_rationale": "Every component is built from one recipe revision rather than from the tag that produced its published binary. Those tags are not contemporaneous: the older ones read the API level from a lowercase api_level variable that a caller setting ANDROID_API_LEVEL does not reach, and they pin different NDK revisions. Mixing them silently produced a dependency set at two different API levels. Since this build deliberately does not reproduce the published binaries — it changes the API level and the default CA file lookup — matching each historical recipe matters less than the whole set being built the same way."
   },
   "overrides": [
     {
@@ -16,10 +16,10 @@
       "reason": "the recipes pin the NDK one revision behind the one CPython pins; building the dependencies and the interpreter with different toolchains is a difference nobody chose"
     },
     {
-      "id": "openssl-ca-path",
+      "id": "openssl-ca-fallback",
       "target": "openssl/build.sh",
-      "change": "add --openssldir to ./Configure",
-      "reason": "OpenSSL's default openssldir is /usr/local/ssl, which does not exist on Android, so the prebuilt archives ship a runtime with an unreachable trust store. This is the whole reason the dependencies are built from source rather than unpacked."
+      "change": "limit the optional CA file fallback to its owning app when no external CA setting exists",
+      "reason": "Keep the OpenSSL configuration and certificate directory independent of any app."
     },
     {
       "id": "verified-source",
@@ -71,8 +71,7 @@
         "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
         "size_bytes": 53337293,
         "sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
-      },
-      "openssldir": "/data/data/com.termux/files/usr/etc/tls"
+      }
     },
     {
       "name": "sqlite",

@@ -1,11 +1,5 @@
 """Build CPython's Android dependency set from source.
 
-The upstream Android flow downloads prebuilt dependency archives. Those are
-built with OpenSSL's default ``openssldir`` of ``/usr/local/ssl``, a path that
-does not exist on Android, so the runtime they produce can never resolve a
-trust store. ``openssldir`` is fixed when OpenSSL is compiled, so the only way
-to change it is to be the one compiling.
-
 The recipes are upstream's, pinned at one commit. Each override is recorded
 in the build, including how the recipe consumes the verified source archive.
 
@@ -91,15 +85,22 @@ def _ndk_override(revision: str) -> Override:
     )
 
 
-def _openssldir_override(openssldir: str) -> Override:
+def ca_fallback_override(cafile: str) -> Override:
+    """Patch only the default CA file lookup, never the OpenSSL config root."""
+    if not re.fullmatch(r"/[a-zA-Z0-9_./-]+", cafile):
+        raise ValueError(f"Invalid CA fallback path: {cafile!r}")
+    patch = RECIPE_LOCK.with_name("openssl-ca-fallback.patch").read_text()
+    configure = "./Configure android-python$bits shared"
     return Override(
         path="openssl/build.sh",
-        pattern=r"^\./Configure android-python\$bits shared$",
-        replace=f"./Configure android-python$bits shared --openssldir={openssldir}",
-        reason=(
-            "OpenSSL's default openssldir is /usr/local/ssl, which does not exist on "
-            "Android, so the trust store can never resolve"
+        pattern="^" + re.escape(configure) + "$",
+        replace=(
+            "patch --batch --forward --fuzz=0 -p1 <<'PBSA_CA_PATCH' || exit 1\n"
+            + patch.replace("@CA_FALLBACK@", cafile)
+            + "PBSA_CA_PATCH\n"
+            + configure
         ),
+        reason="An app-owned CA bundle is a fallback, never a global OpenSSL configuration.",
     )
 
 
@@ -315,6 +316,7 @@ def build_dependencies(
     host_paths: tuple[tuple[str, str], ...],
     sdk_root: Path,
     pkg_config_bin: Path,
+    ca_fallback: str | None,
     lock_path: Path = RECIPE_LOCK,
 ) -> tuple[Path, dict[str, Any]]:
     """Build every dependency from source and merge them into one prefix."""
@@ -346,9 +348,6 @@ def build_dependencies(
     # One recipe revision, so every component is built the same way. The
     # overrides are not identical for every component: OpenSSL needs one the
     # others do not.
-    openssldir = next(
-        (c["openssldir"] for c in lock["components"] if c.get("openssldir")), None
-    )
     prefix_map = file_prefix_map_override(host_paths)
 
     def overrides_for(name: str) -> list[Override]:
@@ -361,8 +360,8 @@ def build_dependencies(
         # Its own objects carry no debug information to protect.
         if name != "openssl":
             overrides.append(prefix_map)
-        elif openssldir:
-            overrides.append(_openssldir_override(openssldir))
+        elif ca_fallback:
+            overrides.append(ca_fallback_override(ca_fallback))
         return overrides
 
     # The compiler is resolved from the patched environment script, since the NDK

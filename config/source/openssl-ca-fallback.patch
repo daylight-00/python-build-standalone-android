@@ -1,0 +1,21 @@
+--- a/crypto/x509/x509_def.c
++++ b/crypto/x509/x509_def.c
+@@ -10,1 +10,5 @@
++/* PBS-A: restrict the Android CA fallback to the owning app. */
++#include <stdlib.h>
++#include <sys/stat.h>
++#include <unistd.h>
+ #include <stdio.h>
+@@ -103,2 +107,12 @@
+ #else
++    const char *fallback = "@CA_FALLBACK@";
++    struct stat st;
++    uid_t uid = getuid();
++
++    /* An explicit directory also suppresses the application CA file. */
++    if (getenv(X509_CERT_FILE_EVP) == NULL && getenv(X509_CERT_DIR_EVP) == NULL
++        && uid >= 10000 && uid == geteuid() && getgid() == getegid()
++        && stat(fallback, &st) == 0 && S_ISREG(st.st_mode)
++        && st.st_uid == uid && access(fallback, R_OK) == 0)
++        return fallback;
+     return X509_CERT_FILE;
