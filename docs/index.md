@@ -1,6 +1,6 @@
 # Python Standalone Builds for Android
 
-Documentation for standalone CPython on Android, split as [upstream's][pbs] is.
+Start with the [native Android quick start](../README.md#getting-started) or [extract a release archive](running.md#directly).
 
 | Document | Covers |
 | --- | --- |
@@ -10,5 +10,3 @@ Documentation for standalone CPython on Android, split as [upstream's][pbs] is.
 | [technotes](technotes.md) | why the build is the way it is |
 | [distributions](distributions.md) | the archive contract and its metadata |
 | [status](status.md) | what is supported, and what deliberately is not |
-
-[pbs]: https://github.com/astral-sh/python-build-standalone

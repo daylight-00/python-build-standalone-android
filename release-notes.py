@@ -284,32 +284,51 @@ def render(
         lines.append(f"| {name} | API {api} | {version} | {policy} |")
     lines.append("")
 
+    if any(build.runtime_data.get("ca_fallback") for _, build in pairs):
+        lines.extend(
+            [
+                "The default build honors `SSL_CERT_FILE` and `SSL_CERT_DIR` first. "
+                "Only the owning app can use the Termux CA fallback. "
+                "Provide a trusted CA bundle in adb and root shells or with `upstream`.",
+                "",
+            ]
+        )
+
     lines.append("## Installing with uv")
     lines.append("")
+    lines.extend(
+        [
+            "Choose one build. Each example installs this tag into its own directory "
+            "and leaves the shell's `python3` unchanged.",
+            "",
+        ]
+    )
+    catalog = f"https://github.com/{repository}/releases/download/{tag}"
     for receipt, build in pairs:
-        label = (
-            "the flagship"
-            if build.build_option == DEFAULT_BUILD_OPTION
-            else "the baseline"
+        version = receipt["flavors"]["full"]["python_version"]
+        key = f"cpython-{version}-linux-{build.arch}-none"
+        lines.extend(
+            [
+                f"**`{build.build_option}`** (API {receipt['android_api']['level']}+)",
+                "",
+                "```sh",
+                f'root="$HOME/.local/share/pbs-android/{tag}/{build.build_option}"',
+                f'uv python install --install-dir "$root" --no-bin {key} '
+                f'--python-downloads-json-url "{catalog}/{build.uv_catalog}" &&',
+                f'  py="$root/{key}/bin/python3" &&',
+                """  "$py" -c 'import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())'""",
+                "```",
+                "",
+            ]
         )
-        # An unqualified build is not on `latest-release`, so that catalog would
-        # install something else. Its own is a release asset.
-        if build in unqualified:
-            catalog = f"https://github.com/{repository}/releases/download/{tag}"
-            lines.append(f"`{build.name}`, {label}, from this release's own catalog:")
-        else:
-            catalog = f"https://raw.githubusercontent.com/{repository}/latest-release"
-            lines.append(f"`{build.name}`, {label}:")
-        lines.append("")
-        lines.append(
-            f"```console\n"
-            f"$ uv python install cpython-{receipt['flavors']['full']['python_version']}"
-            f"-linux-{build.arch}-none \\\n"
-            f"    --python-downloads-json-url \\\n"
-            f"    {catalog}/{build.uv_catalog}\n"
-            f"```"
-        )
-        lines.append("")
+    docs = f"https://github.com/{repository}/blob/{tag}/docs/running.md"
+    lines.extend(
+        [
+            f"[Install without uv]({docs}#directly) · "
+            f"[CA certificates and time zones]({docs}#ca-certificates-and-time-zones)",
+            "",
+        ]
+    )
 
     lines.append("## Artifacts")
     lines.append("")

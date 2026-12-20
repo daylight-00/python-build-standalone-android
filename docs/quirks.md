@@ -31,6 +31,7 @@ Both builds leave CPython's time zone search path unchanged. Android's merged ti
 - **Preserved** — `DT_NEEDED`, SONAME, architecture, ELF kind, and the 16 KiB program-segment alignment contract.
 - **Forbidden** — a project-required `LD_LIBRARY_PATH`, and bootstrap self-re-execution.
 - **Shell wrappers** — `bin/pip*` and `bin/python3.14-config` locate their sibling interpreter relatively, because a generated console script bakes in the absolute interpreter path and the prefix must stay relocatable.
+- **Documentation** — run `"$py" -m pydoc` with the [selected interpreter](running.md#with-uv). The source build's `pydoc3` script refers to a host-style path. IDLE requires Tk, which these builds omit.
 - **Writable state** — a three-root model:
 
 ```

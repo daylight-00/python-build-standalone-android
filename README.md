@@ -1,17 +1,19 @@
 # Python Standalone Builds for Android
 
-Relocatable CPython for the Android command line. The distributions follow [python-build-standalone][pbs] (PBS) conventions for archive layout, filenames and `PYTHON.json` metadata. Android adaptations cover Bionic, shared library lookup and the command-line interpreter.
+Run CPython natively on Android from a relocatable directory. Both builds use Bionic and the Android linker, with no dependency on Termux libraries. The archives follow [python-build-standalone][pbs] conventions for layout, filenames and `PYTHON.json` metadata.
+
+[Download a release][releases] · [Install without uv](docs/running.md#directly) · [Check device support](docs/status.md)
 
 ## Builds
 
-Both builds target `aarch64-linux-android` (`arm64-v8a`). Choose by Android version and the [API floor](docs/technotes.md#the-android-api-policy).
+Both builds target `aarch64-linux-android` (`arm64-v8a`) with 4 KiB pages. Choose a build by the device API level (`getprop ro.build.version.sdk`).
 
 | Build | Minimum Android | Source | uv catalog |
 | --- | --- | --- | --- |
 | `default` | 14 (API 34) | CPython source with an optional [CA fallback](docs/quirks.md#runtime-data-ca-certificates-and-time-zones) | `download-metadata.json` |
 | `upstream` | 7.0 (API 24) | Official Python.org Android package with a CLI executable | `download-metadata-upstream.json` |
 
-Both builds use Android's native linker and Bionic. Device testing covers Termux on 4 KiB pages. See [runtime contexts](docs/status.md#runtime-contexts) for other shells. The minimum API is a build target. Device coverage is recorded separately. See [support boundaries](docs/status.md#not-supported) for 16 KiB page-size devices, native wheels and embedding.
+The [minimum API](docs/technotes.md#the-android-api-policy) is a build target. Check the [device receipts](qualification/) for tested environments. See [runtime contexts](docs/status.md#runtime-contexts) for Termux, adb and root shells.
 
 ## Getting Started
 
@@ -23,15 +25,15 @@ suffix=
 base=https://raw.githubusercontent.com/daylight-00/python-build-standalone-android
 key=cpython-3.14-linux-aarch64-none
 root="$HOME/.local/share/pbs-android/$channel/python$suffix"
-uv python install --install-dir "$root" --no-bin "$key" \
-  --python-downloads-json-url "$base/$channel/download-metadata$suffix.json"
-py="$root/$key/bin/python3"
-"$py" -c 'import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())'
+uv python install --install-dir "$root" --no-bin --upgrade "$key" \
+  --python-downloads-json-url "$base/$channel/download-metadata$suffix.json" &&
+  py="$root/$key/bin/python3" &&
+  "$py" -c 'import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())'
 ```
 
 The example keeps each build and channel in a separate directory and leaves your shell's `python3` unchanged. Use `"$py"` in the same shell to run the selected interpreter. Expect `android-34-arm64_v8a` for `default` or `android-24-arm64_v8a` for `upstream`.
 
-- [Install from an archive](docs/running.md#directly) to run without uv.
+- [Switch builds or reinstall](docs/running.md#switching-builds-at-the-same-python-version) when the patch version stays the same.
 - [Configure HTTPS and time zones](docs/running.md#ca-certificates-and-time-zones) for your environment.
 - [Choose a channel](docs/running.md#channels). The default follows device-qualified releases. Opt into `edge` for the newest release, which may lack device verification.
 
@@ -44,3 +46,4 @@ The example keeps each build and channel in a separate directory and leaves your
 Repository code is [MIT](LICENSE) with [documented exceptions](docs/distributions.md#licensing). Distributed components carry their own licenses.
 
 [pbs]: https://github.com/astral-sh/python-build-standalone
+[releases]: https://github.com/daylight-00/python-build-standalone-android/releases

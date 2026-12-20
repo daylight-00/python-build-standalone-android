@@ -19,13 +19,13 @@ Follow the [uv quick start](../README.md#getting-started) to install CPython 3.1
 "$py" -c 'import sysconfig; print(sysconfig.get_config_var("SOABI"))'
 ```
 
-For CPython 3.14 the expected result is `cpython-314-aarch64-linux-android`. To update an existing installation to a newer patch, add `--upgrade` to `uv python install`. To pin a patch, use the exact key from the selected catalog in place of the minor-version key.
+For CPython 3.14 the expected result is `cpython-314-aarch64-linux-android`. The quick start uses `--upgrade` to pick up newer patches in the selected channel. To pin both the patch and the build, use the tag-specific commands on the [release page][releases].
 
 ### Switching builds at the same Python version
 
 Both builds share a uv key. The quick start separates their installation directories. Change `suffix` or `channel` and rerun the block to select a different installation.
 
-If you reuse one directory, changing the URL alone can leave the previous build installed. Add `--reinstall` to `uv python install` to replace it. Environments linked to that installation may pick up the replacement. Check `sysconfig.get_platform()` with the selected executable afterwards.
+For a rebuild of the same Python version, replace `--upgrade` with `--reinstall` in the quick start. This also applies if you reuse one directory across builds. Changing the catalog alone can leave the previous installation in place. Environments linked to that installation may pick up the replacement. Check `sysconfig.get_platform()` with the selected executable afterwards.
 
 ## Channels
 
@@ -48,11 +48,14 @@ Each build on the [releases page][releases] has three archive flavors.
 
 ## Directly
 
-Download one install-only archive and the same release's `SHA256SUMS` into an empty directory on a filesystem where the current UID can execute programs. Run the following there. The checksum command skips files you did not download.
+Download **one** install-only archive and the same release's `SHA256SUMS` into an empty directory on a filesystem where the current UID can execute programs. Run the following there. The checksum and filename must match one line in the manifest before extraction.
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS &&
-  tar -xzf cpython-*-install_only*.tar.gz &&
+archive=$(echo cpython-*-install_only*.tar.gz)
+test -f "$archive" &&
+  digest=$(sha256sum "$archive") &&
+  grep -Fx "$digest" SHA256SUMS &&
+  tar -xzf "$archive" &&
   py="$PWD/python/bin/python3" &&
   "$py" -c 'import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())'
 ```

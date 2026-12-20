@@ -164,16 +164,19 @@ class UnqualifiedReleaseNotesTest(unittest.TestCase):
                 self.assertIn("**Basis** — none recorded", text)
                 self.assertNotIn("the same code", text)
 
-    def test_an_unqualified_build_is_installed_from_its_own_catalog(self) -> None:
-        # `latest-release` holds the last qualified release, so its catalog would
-        # install something else.
-        text = render_unqualified([verdict(None), verdict("changed", build=BASELINE)])
-        own = f"https://github.com/{REPOSITORY}/releases/download/20260729/"
-        latest = f"https://raw.githubusercontent.com/{REPOSITORY}/latest-release/"
-        self.assertIn(own + "download-metadata-upstream.json", text)
-        self.assertNotIn(own + "download-metadata.json", text)
-        self.assertIn(latest + "download-metadata.json", text)
-        self.assertNotIn(latest + "download-metadata-upstream.json", text)
+    def test_install_commands_pin_the_release_and_separate_build_options(self) -> None:
+        # A moving channel can point at a different release even at the same patch version.
+        for text in (
+            render(None),
+            render_unqualified([verdict(None), verdict("changed", build=BASELINE)]),
+        ):
+            own = f"https://github.com/{REPOSITORY}/releases/download/20260729/"
+            self.assertIn(own + "download-metadata-upstream.json", text)
+            self.assertIn(own + "download-metadata.json", text)
+            self.assertIn("pbs-android/20260729/default", text)
+            self.assertIn("pbs-android/20260729/upstream", text)
+            self.assertEqual(text.count('--install-dir "$root" --no-bin'), 2)
+            self.assertIn("$root/cpython-3.14.6-linux-aarch64-none/bin/python3", text)
 
     def test_the_floor_is_compared_against_the_release_the_gate_compared(self) -> None:
         found = [
@@ -306,11 +309,17 @@ class ReleaseNotesTest(unittest.TestCase):
         text = render(None)
         self.assertLess(text.index("*(default)*"), text.index("`upstream`"))
 
+    def test_ca_fallback_is_explained_for_the_default_build(self) -> None:
+        text = render(None)
+        self.assertIn("SSL_CERT_FILE", text)
+        self.assertIn("SSL_CERT_DIR", text)
+        self.assertIn("owning app", text)
+
     def test_every_build_appears_in_the_install_section(self) -> None:
         # The flagship was once dropped here, because the key form omits `:default`.
         text = render(None)
-        self.assertIn("`aarch64-linux-android`, the flagship", text)
-        self.assertIn("`aarch64-linux-android:upstream`, the baseline", text)
+        self.assertIn("**`default`** (API 34+)", text)
+        self.assertIn("**`upstream`** (API 24+)", text)
         self.assertIn("download-metadata.json", text)
         self.assertIn("download-metadata-upstream.json", text)
 
