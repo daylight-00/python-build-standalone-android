@@ -1,19 +1,36 @@
 {
-  "cpython-3.14.6-linux-aarch64-none": {
+  "cpython-3.14.11-linux-aarch64-none": {
     "arch": {
       "family": "aarch64",
       "variant": null
     },
-    "build": "20260729",
+    "build": "20261220",
     "libc": "none",
     "major": 3,
     "minor": 14,
     "name": "cpython",
     "os": "linux",
-    "patch": 6,
+    "patch": 11,
     "prerelease": "",
-    "sha256": "6926562aee26f0f671b9b525965db3f38b4ac450b9d9c86a842697e0db44523e",
-    "url": "https://github.com/daylight-00/python-build-standalone-android/releases/download/20260729/cpython-3.14.6%2B20260729-aarch64-linux-android-install_only_stripped.tar.gz",
+    "sha256": "52459ca437462411fe7d1fc4d070d9dc1ee466b80e963027d504fbbdd9918e4a",
+    "url": "https://github.com/daylight-00/python-build-standalone-android/releases/download/20261220/cpython-3.14.11%2B20261220-aarch64-linux-android-install_only_stripped.tar.gz",
+    "variant": null
+  },
+  "cpython-3.15.3-linux-aarch64-none": {
+    "arch": {
+      "family": "aarch64",
+      "variant": null
+    },
+    "build": "20261220",
+    "libc": "none",
+    "major": 3,
+    "minor": 15,
+    "name": "cpython",
+    "os": "linux",
+    "patch": 3,
+    "prerelease": "",
+    "sha256": "ff2685a5df07a7bbcf2bc6726652f1f8e91449ce2b870ed5e93c8f7b50e1c75e",
+    "url": "https://github.com/daylight-00/python-build-standalone-android/releases/download/20261220/cpython-3.15.3%2B20261220-aarch64-linux-android-install_only_stripped.tar.gz",
     "variant": null
   }
 }
