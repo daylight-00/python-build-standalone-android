@@ -89,11 +89,6 @@ cpython-<version>+<tag>-aarch64-linux-android-install_only.tar.gz
 - **`<tag>`** — the release date, as upstream.
 - **`default` is omitted** — the flagship carries no marker in the name; see [`ci-targets.yaml`](../ci-targets.yaml).
 - **Build option on install-only archives** — unlike upstream, because `upstream` and `default` differ markedly in startup time ([measured here](technotes.md#why-a-source-build-is-worth-having)) and a consumer should see it without opening the metadata.
-- **Data products** — their own naming, on their own track:
-
-```
-android-data-ca-<certifi>-tzdata-<tzdata>-r<n>.tar.zst
-```
 
 ## Licensing
 
@@ -112,12 +107,10 @@ The repository's own source — build recipes, tooling, workflows — is MIT. Th
 | Expat | MIT |
 | HACL\* | MIT |
 | pip and its vendored packages | MIT, Apache-2.0, BSD, MPL-2.0 |
-| certifi CA payload (data track) | MPL-2.0 |
 
-None conflicts with MIT for this repository's own code. Three place obligations on the release process rather than on the license choice:
+None conflicts with MIT for this repository's own code. Two place obligations on the release process rather than on the license choice:
 
 - **Python-2.0 §3** — requires a brief summary of the changes made to Python; the launcher, the `DT_RUNPATH` mutation, and the metadata adaptations are each recorded with before/after identities under `python/build/`.
-- **MPL-2.0** — file-level copyleft; certifi's CA payload is redistributed unmodified, with its license text, on the data track.
 - **xz** — ships `COPYING.GPLv2` in its documentation because the xz command-line scripts are GPLv2. The distributions link only `liblzma`, public domain at the pinned version, and carry no `bin/` payload from the dependency set, so no GPL obligation attaches; the assembler rejects an upstream archive containing `prefix/bin`.
 
 Two files here are not original; a third restates a format:

@@ -70,8 +70,8 @@ android:
             upstream's responsibility, not this project's.
 
         # The official package is consumed as-is, so no default can be compiled
-        # in. CA and time zone payloads come from the separate data track.
+        # in. The caller supplies CA and time zone data.
         runtime_data:
-          mechanism: data-product
+          mechanism: external
 
         uv_catalog: download-metadata-upstream.json

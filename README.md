@@ -27,6 +27,8 @@ $ tar -xzf cpython-<version>+<tag>-aarch64-linux-android-install_only.tar.gz
 $ ./python/bin/python3
 ```
 
+See [switching builds](docs/running.md#switching-builds-at-the-same-python-version) before replacing an existing uv installation. For HTTPS and local time zones, see [runtime data](docs/running.md#ca-certificates-and-time-zones).
+
 ## Builds
 
 One triple, `aarch64-linux-android` (`arm64-v8a`), with a build option per distribution:

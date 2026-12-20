@@ -14,7 +14,7 @@ qualification/<tag>/cpython-<version>-<triple>[-<build option>].json
 ## Producing One
 
 1. Build the release candidate for each build option.
-2. Copy `qualify.py` and the archives to the device. It needs only the standard library.
+2. Copy [`pythonbuild/qualify.py`](../pythonbuild/qualify.py) and the archives to the device. It needs only the standard library.
 3. Run it once per build, in Termux. The archive named first is the one executed; use the flavor the uv catalog points at. The rest are bound by hash.
 
 ```console
@@ -41,7 +41,7 @@ $ python3 qualify.py \
 ```
 
 - **Flagship** — compiles its trust store in, so `--builtin-runtime-data` asks it to resolve one with nothing set.
-- **Baseline** — gets its certificates from the data track, so it is not asked.
+- **Baseline** — uses an externally supplied CA bundle, so it is not asked.
 
 Commit the receipts under the release tag, then check them from the repository:
 
@@ -51,6 +51,8 @@ $ ./check-qualification.py --target aarch64-linux-android:upstream --tag <tag>
 ```
 
 ## What It Checks
+
+The device and the release gate evaluate the same probe results. The gate also compares the runtime version with the release filenames. A saved pass cannot override a failed child process, a broken relocated prefix or a venv pointing at the wrong base interpreter.
 
 | Check | What a failure would mean |
 | --- | --- |

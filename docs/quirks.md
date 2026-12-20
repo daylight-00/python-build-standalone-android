@@ -6,15 +6,12 @@ Where Bionic and Android differ from the POSIX host CPython expects, and what ea
 
 Bionic provides neither of the two things a POSIX CPython assumes:
 
-- **No `/etc/ssl/certs`** — `ssl.create_default_context()` has an empty trust store and every HTTPS call fails, including `pip` and `uv`.
+- **No `/etc/ssl/certs`** — `ssl.create_default_context()` has an empty trust store unless a CA bundle is configured.
 - **No `/usr/share/zoneinfo`** — `zoneinfo.ZoneInfo("Asia/Seoul")` fails; Android's own tz database uses a private merged format CPython cannot read.
 
-### `upstream` — External Data Product
+### `upstream` — External Data
 
-- **External** — the official package is consumed as-is, so no compiled-in default can be changed.
-- **Data track** — `certifi` plus a raw `zoneinfo` tree ship on a separate release track, installed into an external `DATA_ROOT` with an atomic `current` symlink and rollback.
-- **Separate** — `certifi` and `tzdata` expire on their own schedule; a small data refresh must not require republishing a whole Python archive.
-- **Use** — point `SSL_CERT_FILE` and `PYTHONTZPATH` at the installed data; see [Running Distributions](running.md#ca-certificates-and-time-zones).
+The official package keeps its compiled defaults. Supply a CA bundle through `SSL_CERT_FILE` and use the `tzdata` package or `PYTHONTZPATH` for time zones. Both can be updated independently of the interpreter. See [Running Distributions](running.md#ca-certificates-and-time-zones).
 
 ### `default` — A Compiled-In Trust Store
 
@@ -30,7 +27,7 @@ OpenSSL   --openssldir=/data/data/com.termux/files/usr/etc/tls
 - **Overridable** — `SSL_CERT_FILE` and `SSL_CERT_DIR` still apply at runtime.
 - **No Termux dependency** — the runtime requires no Termux prefix and no Termux native library, which is why it is not named in the artifact.
 - **Time zone path** — left at CPython's default, as upstream leaves it; Termux ships no zoneinfo tree, so compiling in a path would name a directory that does not exist.
-- **Time zone fallback** — `zoneinfo` falls back to the `tzdata` package, as on a Linux host with no system zoneinfo. Callers who need time zones install `tzdata`, set `PYTHONTZPATH`, or use the data product.
+- **Time zone fallback** — `zoneinfo` falls back to the `tzdata` package, as on a Linux host with no system zoneinfo. Callers who need time zones install `tzdata` or set `PYTHONTZPATH`.
 - **Gate** — the qualification gate checks time zone resolution only against what a build declares.
 
 What the two builds resolve on a device, with nothing set:
