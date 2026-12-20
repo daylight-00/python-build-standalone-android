@@ -284,7 +284,7 @@ jobs:
         run: gh release edit "$TAG" --draft=false
 
       # Two channels, so that following the newest release and trusting only
-      # what a device ran are separate choices. `edge` moves with every release.
+      # what a device ran are separate choices. `edge` follows the newest tag.
       # `latest-release` is what `uv python install` is told to resolve, so only
       # a device-qualified release moves it: pointing it at bytes no device ran
       # would make the unverified build the default.
@@ -299,6 +299,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           publish() {
             local branch=$1 found=0
+            [[ "$TAG" =~ ^[0-9]{8}$ ]] || return 1
             # Exit 2 is "no such branch"; any other failure is the remote not
             # answering, which must not read as the branch being absent.
             git ls-remote --exit-code --heads origin "$branch" > /dev/null || found=$?
@@ -306,6 +307,14 @@ jobs:
               0)
                 git fetch origin "$branch"
                 git switch -C "$branch" "origin/$branch"
+                # An older qualified tag may advance only the stable channel.
+                local current
+                current=$(python3 -c 'import json; print(json.load(open("latest-release.json"))["tag"])')
+                [[ "$current" =~ ^[0-9]{8}$ ]] || return 1
+                if [[ "$current" > "$TAG" || "$current" == "$TAG" ]]; then
+                  echo "$branch already points at $current, skipping $TAG"
+                  return 0
+                fi
                 ;;
               2)
                 git switch --orphan "$branch"
@@ -336,7 +345,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           echo "$TAG is published, marked Pre-release, and is not device-qualified."
-          echo "edge now points at it; latest-release and the uv catalogs still"
+          echo "Only edge can advance. The default uv catalogs still"
           echo "point at the last device-qualified release. A published tag cannot"
           echo "be released again, so to promote this build, qualify it on a device"
           echo "under a fresh tag, commit the receipt, and release that tag without"

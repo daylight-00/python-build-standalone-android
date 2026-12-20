@@ -155,7 +155,7 @@ $ ./update-pins.py --write    # move the pins to the newest patch of the series
 - **Draft first** — the release is created as a draft and published once every asset is uploaded, so a catalog never points at an empty release.
 - **Channels** — two branches publish the catalogs and a `latest-release.json` pointer at stable raw URLs, under the same file names so tooling reads either:
   - **`latest-release`** — moves only for a device-qualified release. It keeps the name upstream's tooling expects, and `uv python install` is told to resolve it.
-  - **`edge`** — moves with every release, so it is never behind `latest-release`. Opt-in; see [Channels](running.md#channels).
+  - **`edge`** — advances to the newest release by tag, so it is never behind `latest-release`. Opt-in; see [Channels](running.md#channels).
 - **Vocabulary** — *device-qualified* is the one term for the evidence; it matches `qualification/` and `qualify.py`.
 - **Pre-release flag** — GitHub's flag is only a mechanism: it keeps such a release off the "Latest" badge and `releases/latest`, so they agree with `latest-release`. It is not a stage that ends, because promotion is a new tag.
 - **Not "prerelease"** — to uv that word means a CPython alpha, beta, or release candidate, so prose here says *not device-qualified*.

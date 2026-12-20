@@ -124,6 +124,14 @@ class CatalogBranchesTest(unittest.TestCase):
         self.assertEqual(self.tag_on("edge"), "20261015")
         self.assertEqual(self.tag_on("latest-release"), "20261015")
 
+    def test_out_of_order_publication_never_rewinds_either_channel(self) -> None:
+        self.publish("20261002", qualified=False)
+        self.publish("20260729", qualified=True)
+        self.publish("20260728", qualified=True)
+        self.publish("20260729", qualified=True)
+        self.assertEqual(self.tag_on("edge"), "20261002")
+        self.assertEqual(self.tag_on("latest-release"), "20260729")
+
     def test_a_branch_carries_the_catalogs_and_nothing_else(self) -> None:
         self.publish("20260729", qualified=True)
         self.publish("20261002", qualified=False)
