@@ -30,7 +30,7 @@ Both builds leave CPython's time zone search path unchanged. Android's merged ti
 - **`DT_RUNPATH`** — every ELF object gets one relative entry, from its own directory to the install `lib` directory.
 - **Preserved** — `DT_NEEDED`, SONAME, architecture, ELF kind, and the 16 KiB program-segment alignment contract.
 - **Forbidden** — a project-required `LD_LIBRARY_PATH`, and bootstrap self-re-execution.
-- **Shell wrappers** — `bin/pip*` and `bin/python3.14-config` locate their sibling interpreter relatively, because a generated console script bakes in the absolute interpreter path and the prefix must stay relocatable.
+- **Shell wrappers** — `bin/pip*` and `bin/python3.x-config` locate their sibling interpreter relatively, because a generated console script bakes in the absolute interpreter path and the prefix must stay relocatable.
 - **Documentation** — run `"$py" -m pydoc` with the [selected interpreter](running.md#with-uv). The source build's `pydoc3` script refers to a host-style path. IDLE requires Tk, which these builds omit.
 - **Writable state** — a three-root model:
 
@@ -39,3 +39,7 @@ INSTALL_ROOT   immutable, relocatable
 DATA_ROOT      independently updateable CA and time zone payloads
 STATE_ROOT     caller-owned cache, temp, user-site, and venv state
 ```
+
+## Decimal arithmetic
+
+Both 3.15 builds use CPython’s pure Python `decimal` implementation. The Android dependency set provides no system libmpdec. The 3.14 builds include the native `_decimal` extension.

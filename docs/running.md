@@ -6,20 +6,20 @@ Use an `arm64-v8a` device with a 4 KiB page size. On Android, `getprop ro.build.
 
 | Device API | Recommended build | Filename marker | uv catalog |
 | --- | --- | --- | --- |
-| 34 and up | `default` (built from source) | none | `download-metadata.json` |
-| 24–33 | `upstream` (Python.org binaries) | `-upstream` | `download-metadata-upstream.json` |
+| 36 and up | `default` (built from source) | none | `download-metadata.json` |
+| 24–35 | `upstream` (Python.org binaries) | `-upstream` | `download-metadata-upstream.json` |
 
 The baseline also runs on newer Android versions. The [API policy](technotes.md#the-android-api-policy) explains the minimums. The [performance measurements](technotes.md#why-a-source-build-is-worth-having) compare the builds.
 
 ## With uv
 
-Follow the [uv quick start](../README.md#getting-started) to install CPython 3.14 and set `py` to the selected executable. The key `cpython-3.14-linux-aarch64-none` matches uv's platform detection. The installed interpreter reports Android. To check its ABI, run
+Follow the [uv quick start](../README.md#getting-started) to install CPython 3.14 or 3.15 and set `py` to the selected executable. The key `cpython-3.14-linux-aarch64-none` matches uv's platform detection. The installed interpreter reports Android. To check its ABI, run
 
 ```sh
 "$py" -c 'import sysconfig; print(sysconfig.get_config_var("SOABI"))'
 ```
 
-For CPython 3.14 the expected result is `cpython-314-aarch64-linux-android`. The quick start uses `--upgrade` to pick up newer patches in the selected channel. To pin both the patch and the build, use the tag-specific commands on the [release page][releases].
+Expect `cpython-314-aarch64-linux-android` on 3.14 and `cpython-315-aarch64-linux-android` on 3.15. The quick start uses `--upgrade` to pick up newer patches in the selected channel. To pin both the patch and the build, use the tag-specific commands on the [release page][releases].
 
 ### Switching builds at the same Python version
 

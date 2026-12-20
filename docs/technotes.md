@@ -22,10 +22,10 @@ flavor          packaging                       full | install_only | install_on
 
 - **Triple** — `aarch64-linux-android` for everything: upstream defines `target_triple` as "Rust's set of defined targets", and that is Rust's Android target. It carries no API level; see [Why the Triple Has No API Level](#why-the-triple-has-no-api-level).
 
-| Build option | Produced from | Minimum API | Status |
+| Build option | Produced from | Minimum API | NDK |
 | --- | --- | --- | --- |
-| `upstream` | the official Python.org Android package, re-assembled | 24 | published |
-| `default` | CPython source with all six pinned dependency recipes | 34 | published |
+| `upstream` | the official Python.org Android package, re-assembled | 24 | r27d |
+| `default` | CPython source with all six pinned dependency recipes | 36 | r30 LTS |
 
 - **`default`** — the flagship; carries no marker in artifact names, as upstream's blessed build does.
 - **`upstream`** — a permanent baseline, not a stepping stone; its device coverage is inherited from, and is the responsibility of, the official package.
@@ -47,20 +47,19 @@ default     the last API level whose Bionic additions change the CPython build
 | --- | --- | --- |
 | 34 | `close_range`, `copy_file_range`, `memset_explicit`, `__freadahead`, `posix_spawn_file_actions_add{,f}chdir_np` | **`HAVE_CLOSE_RANGE`, `HAVE_COPY_FILE_RANGE`** |
 | 35 | `tcgetwinsize`, `tcsetwinsize`, `_Fork`, crash-detail and time zone functions | nothing |
-| 36 | `qsort_r`, `sig2str`/`str2sig`, `lchmod`, pthread affinity functions, `mseal` | `lchmod` would, but the pinned NDK compiles no higher than 35 |
+| 36 | `qsort_r`, `sig2str`/`str2sig`, `lchmod`, pthread affinity functions, `mseal` | **`HAVE_LCHMOD`** |
 
-The latest measurement, against the pinned CPython and NDK r27d (the `api-level` workflow repeats it weekly):
+The latest measurement, for CPython 3.14 and 3.15 with NDK r30 LTS (the `api-level` workflow repeats it weekly):
 
 ```
-measured floor       API 34
-NDK compiles up to   API 35
-levels configured    28, 32, 33, 34, 35
-evidence             API 33 -> 34 changes HAVE_CLOSE_RANGE, HAVE_COPY_FILE_RANGE
+measured floor       API 36
+NDK compiles up to   API 37
+levels configured    29, 33, 35, 36, 37
+evidence             API 35 -> 36 changes HAVE_LCHMOD
 ```
 
 - **Runtime weight** — `close_range` carries it: `_posixsubprocess` closes inherited descriptors before `exec` with it instead of walking `/proc/self/fd`.
-- **Floor is 34 because of the NDK** — the pinned NDK cannot compile above 35. The `lchmod` probe does run on Android (`MACHDEP` is `android`) and fails only because Bionic added `lchmod` at 36.
-- **The floor can move** — an NDK that compiles for 36 would move it, which is why the number is measured, not argued.
+- **Boundary** — Android runs the `lchmod` probe. It first succeeds at API 36. API 37 makes the same configure decisions. Repeat the measurement independently for each series when either pin changes.
 
 ### Why the Triple Has No API Level
 
@@ -85,14 +84,14 @@ Controlled measurement on one device of the same CPython 3.14.6 sources at diffe
 
 ## Toolchain
 
-- **NDK** — one revision, `27.3.13750724` (r27d), serves every build. The official CPython 3.14.6 Android release pins it and `Android/android-env.sh` hardcodes it, so no patch is needed.
+- **NDK** — `default` pins r30 LTS (`30.0.16248370`) for the API probe, CPython and all six dependencies. The packaging tools and launcher for `upstream` stay on r27d (`27.3.13750724`), matching the official API 24 binaries.
 - **Release host** — `linux-x86_64`, with the NDK Google publishes.
 - **On-device builds** — research only, never releases. Google ships no `aarch64` Linux/Android host NDK, so these use the community rebuild at [HomuHomu833/android-ndk-custom][ndk-custom].
 - **`patchelf`** — pinned too: setting a single relative `DT_RUNPATH` needs its `--page-size` support so the 16 KiB alignment survives the rewrite.
 
 ## How the Source Build Works
 
-- **Steering** — upstream's `Android/android.py` does the cross-compilation; this project steers it rather than reimplementing it. Everything the interpreter build does is upstream's.
+- **Steering** — CPython drives the cross-build through `Android/android.py` on 3.14 and `Platforms/Android/__main__.py` on 3.15. Both use the same recorded NDK override in `android-env.sh`.
 - **Dependency prefix** — the one thing steered. It is populated before `configure` runs, so the flow skips its download of prebuilt archives through its own guard for an existing prefix.
 - **Dependencies** — built from upstream's recipes at one commit. The build records each override, including the shared NDK revision and API level, the [optional CA file lookup](quirks.md#runtime-data-ca-certificates-and-time-zones), and the use of verified local sources. The zstd recipe otherwise sets API 24 internally, which the final ELF check cannot detect in a static archive.
 - **Reproducibility overrides** — two more, covered under [Reproducibility](distributions.md#reproducibility): the file prefix map, and naming tools without their directory.
@@ -102,14 +101,14 @@ Controlled measurement on one device of the same CPython 3.14.6 sources at diffe
 - **Mixed levels** — building from those tags yields dependencies at two API levels: visibly for `xz`, invisibly for `libffi`, which is statically linked into `_ctypes` and carries no ELF note.
 - **API level checked twice** — the visible check alone misses mixed levels.
   - **Recipe environment** — evaluated; its resolved compiler must name the requested level. Catches the request never arriving, and is the only check that covers static archives.
-  - **ELF note** — every executable and shared object must report that level in the `.note.android.ident` the NDK stamps into it. Catches the request arriving and being ignored.
+  - **ELF note** — every executable and shared object must report the selected API level and NDK build number in the `.note.android.ident` the NDK stamps into it. Catches the request arriving and being ignored.
 
 ### What the Source Build Ships
 
 - **Whitelist** — the build prefix is not a distribution. It carries dependency command-line tools, which CPython does not link and some of which are the GPLv2 scripts this project's licensing position depends on not shipping, and static archives that are build inputs. A whitelist shaped like upstream's own packaging step reduces it.
 - **Guard** — a dependency tool or a static archive reaching the distribution fails the build.
 - **No `__pycache__`** — `make install` compiles the standard library three times over. Upstream deletes every `__pycache__` from its install tree and the official package carries none, so this does too. Timestamp-invalidated bytecode embeds the source mtime and can never reproduce.
-- **No launcher** — the build produces CPython's own `bin/python3.14`, so unlike the upstream-derived build it needs none from this project.
+- **No launcher** — the build produces CPython's own `bin/python3.x`, so unlike the upstream-derived build it needs none from this project.
 - **Stripped flavor** — `install_only_stripped` is meaningfully smaller than `install_only`. The upstream-derived pair differ by a few kilobytes because the official package arrives already stripped.
 
 ## What a Build Must Carry
@@ -130,7 +129,7 @@ device   every module configure said it built imports, builtins included
 
 - **Only CPython's version is watched** — everything else follows from the pinned version, so there is one discovery policy here where upstream keeps one per package.
 - **One listing** — the official Android package lives in the same python.org directory as the source tarball.
-- **Dependency set is derived** — `Android/android.py` names the exact release assets its build unpacks and the source build compiles those versions, so the set is read out of the pinned source. Bumping OpenSSL because a newer one exists would leave the interpreter built against a set CPython does not expect. `update-pins.py` re-reads the derivation on every bump.
+- **Dependency set is derived** — each Android driver names the exact release assets its build unpacks and the source build compiles those versions, so the set is read out of the pinned source. Bumping OpenSSL because a newer one exists would leave the interpreter built against a set CPython does not expect. `update-pins.py` re-reads the derivation on every bump.
 - **Source archives** — the updater matches recipes by name and measures the size and SHA-256 of each new source before changing either CPython lock. The build replaces each recipe's download step with a check that the recipe will extract the verified filename.
 
 ```console
@@ -142,7 +141,7 @@ $ ./update-pins.py --write    # move the pins to the newest patch of the series
 - **On the pull request** — the build workflow builds and validates it; the api-level workflow re-measures the floor because `config/**` changed.
 - **After merge** — [Releasing Unattended](#releasing-unattended) carries on if turned on. Only making the release device-qualified needs a device.
 - **Patch bumps** — exactly the case [the waiver](#releasing-without-one) covers: the pinned bytes move and nothing this project owns does.
-- **New series** — a separate decision, not followed. `upstream` cannot exist before 3.14, because python.org publishes no Android package for earlier series, and every added series costs a device qualification per release.
+- **Series** — 3.14 and 3.15 follow patch releases independently. Each has its own source, dependency and official package locks. Qualify both build options separately for each series.
 
 ## Release Model
 

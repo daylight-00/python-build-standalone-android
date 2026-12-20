@@ -10,20 +10,21 @@ Both builds target `aarch64-linux-android` (`arm64-v8a`) with 4 KiB pages. Choos
 
 | Build | Minimum Android | Source | uv catalog |
 | --- | --- | --- | --- |
-| `default` | 14 (API 34) | CPython source with an optional [CA fallback](docs/quirks.md#runtime-data-ca-certificates-and-time-zones) | `download-metadata.json` |
+| `default` | 16 (API 36) | CPython source with an optional [CA fallback](docs/quirks.md#runtime-data-ca-certificates-and-time-zones) | `download-metadata.json` |
 | `upstream` | 7.0 (API 24) | Official Python.org Android package with a CLI executable | `download-metadata-upstream.json` |
 
 The [minimum API](docs/technotes.md#the-android-api-policy) is a build target. Check the [device receipts](qualification/) for tested environments. See [runtime contexts](docs/status.md#runtime-contexts) for Termux, adb and root shells.
 
 ## Getting Started
 
-With a native Android build of [uv](https://docs.astral.sh/uv/) and a writable home, use this example on Android 14 or newer. For a minimal shell, [prepare writable state](docs/running.md#writable-state) first. On Android 7–13, change `suffix=` to `suffix=-upstream` before running it.
+With a native Android build of [uv](https://docs.astral.sh/uv/) and a writable home, use this example on Android 16 or newer. For a minimal shell, [prepare writable state](docs/running.md#writable-state) first. On Android 7–15, change `suffix=` to `suffix=-upstream` before running it.
 
 ```sh
 channel=latest-release
 suffix=
 base=https://raw.githubusercontent.com/daylight-00/python-build-standalone-android
-key=cpython-3.14-linux-aarch64-none
+series=3.14
+key=cpython-$series-linux-aarch64-none
 root="$HOME/.local/share/pbs-android/$channel/python$suffix"
 uv python install --install-dir "$root" --no-bin --upgrade "$key" \
   --python-downloads-json-url "$base/$channel/download-metadata$suffix.json" &&
@@ -31,7 +32,7 @@ uv python install --install-dir "$root" --no-bin --upgrade "$key" \
   "$py" -c 'import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())'
 ```
 
-The example keeps each build and channel in a separate directory and leaves your shell's `python3` unchanged. Use `"$py"` in the same shell to run the selected interpreter. Expect `android-34-arm64_v8a` for `default` or `android-24-arm64_v8a` for `upstream`.
+Set `series=3.15` to install 3.15 alongside 3.14 once the selected channel publishes both. The example keeps each build and channel in a separate directory and leaves your shell's `python3` unchanged. Use `"$py"` in the same shell to run the selected interpreter. Expect `android-36-arm64_v8a` for `default` or `android-24-arm64_v8a` for `upstream`.
 
 - [Switch builds or reinstall](docs/running.md#switching-builds-at-the-same-python-version) when the patch version stays the same.
 - [Configure HTTPS and time zones](docs/running.md#ca-certificates-and-time-zones) for your environment.

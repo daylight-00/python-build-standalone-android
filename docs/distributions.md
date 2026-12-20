@@ -104,7 +104,7 @@ The repository's own source — build recipes, tooling, workflows — is MIT. Th
 | bzip2 | BSD-style |
 | liblzma (xz) | public domain |
 | zstd | BSD-3-Clause / GPL-2.0 dual; BSD applies |
-| mpdecimal | BSD-2-Clause |
+| mpdecimal (3.14 `_decimal` extension only) | BSD-2-Clause |
 | Expat | MIT |
 | HACL\* | MIT |
 | pip and its vendored packages | MIT, Apache-2.0, BSD, MPL-2.0 |
@@ -126,7 +126,7 @@ Two files here are not original; a third restates a format:
 - **Manifest** — `licenses/components.json` records each component's version, SPDX identifier, shipped text, and the text's origin; the assembler fails if manifest and shipped set disagree.
 - **Placement** — one directory off upstream, deliberately. Upstream's `python/licenses/` sits beside `python/install/`, which the install-only projection drops, so the flavor most consumers take would ship no third-party license text.
 - **Fix** — the files sit inside the prefix, so the full archive carries them at `python/install/licenses/` and the install-only flavors carry them at `python/licenses/`; `license_path` names them.
-- **pip** — it and its vendored packages carry their own license files under `lib/python3.14/site-packages/pip-*.dist-info/licenses/`; no separate file ships.
+- **pip** — it and its vendored packages carry their own license files under `lib/python3.x/site-packages/pip-*.dist-info/licenses/`; no separate file ships.
 - **Bionic libraries** — `libc`, `libdl`, `libm`, and `liblog` come from the device and are only linked against, never distributed; no file ships.
 - **Version-true texts** — taken from the versions shipped, so several differ from upstream's: upstream's `LICENSE.liblzma.txt` carries the 0BSD terms XZ Utils adopted in 5.6, while the pinned xz is public domain.
 

@@ -16,7 +16,7 @@ One triple, `aarch64-linux-android`, `arm64-v8a` only.
 | Build Option | Minimum Android | Where the Minimum Comes From |
 | --- | --- | --- |
 | `upstream` | 7.0 (API 24) | inherited from the official Python.org package |
-| *(none)* | 14 (API 34) | the last API level that changes the CPython build |
+| *(none)* | 16 (API 36) | the last API level that changes the CPython build |
 
 - **`upstream` is permanent** — a baseline, not a stepping stone: one build whose device coverage is upstream's responsibility, kept as long as the official package exists.
 - **Neither minimum is chosen here** — either can move without a decision in this repository: upstream may raise its floor, or a future CPython may add a configure check for a higher-API function. See [the API policy](technotes.md#the-android-api-policy).

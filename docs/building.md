@@ -5,7 +5,7 @@ Build and validate archives on `linux-x86_64`, the [release host](technotes.md#t
 ## What You Need
 
 - **[uv](https://docs.astral.sh/uv/)** — manages the Python and the pinned dependencies; nothing else is installed globally.
-- **Android NDK** — at the revision `config/toolchain.lock.json` pins; the build prints the `sdkmanager` line to install it if it cannot find one.
+- **Android NDK** — r30 LTS for `default` and r27d for `upstream`, both pinned in `config/toolchain.lock.json`; the build prints the `sdkmanager` line to install it if it cannot find one.
 - **Resources** — roughly 4 GB of disk and an hour or two of CPU for a source build.
 - **`upstream`** — reuses the official CPython binaries. It still needs the NDK to compile the command-line executable and inspect and strip native libraries.
 
@@ -15,9 +15,11 @@ Build and validate archives on `linux-x86_64`, the [release host](technotes.md#t
 $ tag=$(date -u +%Y%m%d)
 $ ./build.py --target aarch64-linux-android --tag "$tag"
 $ ./build.py --target aarch64-linux-android:upstream --tag "$tag"
+$ ./build.py --target aarch64-linux-android@3.15 --tag "$tag"
+$ ./build.py --target aarch64-linux-android:upstream@3.15 --tag "$tag"
 ```
 
-- **Name** — `triple` or `triple:build-option`; the triple alone selects the flagship. `ci-targets.yaml` lists what exists, and `./ci-matrix.py` prints it.
+- **Name** — `triple` or `triple:build-option`; append `@3.15` to select Python 3.15. The default series is 3.14. `ci-targets.yaml` lists what exists, and `./ci-matrix.py` prints it.
 - **Output** — three archives and a build receipt in `dist/`.
 - **Receipt** — records the inputs, the toolchain, every mutation, and each archive's SHA-256; `check-qualification.py`, `generate-catalog.py`, and `release-notes.py` read it.
 - **Intermediates** — in `build/`, emptied before each build so a result cannot depend on what was built before; the clone and download caches persist.
@@ -31,8 +33,10 @@ Upstream's `build.py` takes `--target-triple`, `--options` and `--python`. Here:
 
 ```console
 $ ./validate-distribution.py dist/*.tar.zst dist/*.tar.gz
+$ ./generate-catalog.py --all --tag "$tag"
 ```
 
+- **Catalogs** — after all four builds finish, `--all` combines both Python series into each option’s catalog. Use `--target` for a single build in isolation.
 - **Contract** — `validate-distribution.py` holds a finished archive to the `PYTHON.json` schema upstream's own reader enforces, the extension modules CPython says it built, the license texts against the manifest, and the member paths.
 - **Where it runs** — CI runs it on every build; it works on a downloaded release archive too.
 - **Reproducibility** — optionally run `just build-reproducible aarch64-linux-android "$tag"` to build twice and compare checksums. **This recipe removes `dist/` and `dist-second-build/` first.** Save any archives you want to keep.
@@ -60,10 +64,10 @@ $ ./check.py --fix    # apply what ruff can apply
 
 ```console
 $ ./update-pins.py            # report
-$ ./update-pins.py --write    # move both builds to the newest patch
+$ ./update-pins.py --write    # update both options independently for each series
 ```
 
-- **Inputs** — one python.org version directory serves both builds, and the dependency set is re-read from the new source, not carried over; see [Following Upstream](technotes.md#following-upstream).
+- **Inputs** — each series uses one python.org version directory for both builds, and the dependency set is re-read from the new source, not carried over; see [Following Upstream](technotes.md#following-upstream).
 - **Automation** — a weekly workflow does this and opens a pull request.
 
 ## The Flagship's API Floor
@@ -72,7 +76,8 @@ $ ./update-pins.py --write    # move both builds to the newest patch
 
 ```console
 $ ./resolve-api-level.py            # report what the rule selects
-$ ./resolve-api-level.py --check    # fail if the declaration has gone stale
+$ ./resolve-api-level.py --target aarch64-linux-android@3.14 --check
+$ ./resolve-api-level.py --target aarch64-linux-android@3.15 --check
 ```
 
 - **Method** — configures CPython at candidate levels and compares the generated `pyconfig.h`; needs the NDK and a build interpreter, and takes tens of minutes.

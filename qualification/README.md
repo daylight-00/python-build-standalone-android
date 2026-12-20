@@ -13,13 +13,15 @@ qualification/<tag>/cpython-<version>-<triple>[-<build option>].json
 
 ## Producing One
 
-1. Build the release candidate for each build option.
+1. Build the release candidate for both build options in each Python series.
 2. Copy [`pythonbuild/qualify.py`](../pythonbuild/qualify.py) and the archives to the device. The script uses the standard library only. Python 3.12 or newer is recommended for `tarfile.data_filter`. The repository root `qualify.py` is a symlink, so copy the linked file itself.
 3. Run it once per build in the target shell with a writable `TMPDIR`. The archive named first is the one executed; use the flavor the uv catalog points at. The rest are bound by hash.
 
 ```console
 $ ./build.py --target aarch64-linux-android --tag <tag>
 $ ./build.py --target aarch64-linux-android:upstream --tag <tag>
+$ ./build.py --target aarch64-linux-android@3.15 --tag <tag>
+$ ./build.py --target aarch64-linux-android:upstream@3.15 --tag <tag>
 ```
 
 ```console
@@ -28,7 +30,7 @@ $ python3 qualify.py \
     --also-binds \
         cpython-<version>+<tag>-aarch64-linux-android-full.tar.zst \
         cpython-<version>+<tag>-aarch64-linux-android-install_only.tar.gz \
-    --expected-api 34 --ca-fallback /data/data/com.termux/files/usr/etc/tls/cert.pem \
+    --expected-api 36 --ca-fallback /data/data/com.termux/files/usr/etc/tls/cert.pem \
     -o cpython-<version>-aarch64-linux-android.json
 
 $ python3 qualify.py \
@@ -48,6 +50,8 @@ Commit the receipts under the release tag, then check them from the repository:
 ```console
 $ ./check-qualification.py --target aarch64-linux-android --tag <tag>
 $ ./check-qualification.py --target aarch64-linux-android:upstream --tag <tag>
+$ ./check-qualification.py --target aarch64-linux-android@3.15 --tag <tag>
+$ ./check-qualification.py --target aarch64-linux-android:upstream@3.15 --tag <tag>
 ```
 
 ## What It Checks
