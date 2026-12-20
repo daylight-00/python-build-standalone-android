@@ -107,7 +107,7 @@ Controlled measurement on one device of the same CPython 3.14.6 sources at diffe
 
 - **Whitelist** — the build prefix is not a distribution. It carries dependency command-line tools, which CPython does not link and some of which are the GPLv2 scripts this project's licensing position depends on not shipping, and static archives that are build inputs. A whitelist shaped like upstream's own packaging step reduces it.
 - **Guard** — a dependency tool or a static archive reaching the distribution fails the build.
-- **No `__pycache__`** — `make install` compiles the standard library three times over. Upstream deletes every `__pycache__` from its install tree and the official package carries none, so this does too. Timestamp-invalidated bytecode embeds the source mtime and can never reproduce.
+- **No `__pycache__`** — `make install` compiles the standard library three times over. Upstream deletes every `__pycache__` from its install tree and the official package carries none, so this does too. The build verifies that no bytecode remains and records that result. The number of discarded caches varies with the build host.
 - **No launcher** — the build produces CPython's own `bin/python3.x`, so unlike the upstream-derived build it needs none from this project.
 - **Stripped flavor** — `install_only_stripped` is meaningfully smaller than `install_only`. The upstream-derived pair differ by a few kilobytes because the official package arrives already stripped.
 

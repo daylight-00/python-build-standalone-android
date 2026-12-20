@@ -16,10 +16,32 @@ from pythonbuild.assemble import (
     license_versions,
     stamp_versions,
 )
+from pythonbuild.cpython_source import curate_prefix
 from pythonbuild.dependencies import file_prefix_map_override, ndk_override
 from pythonbuild.targets import DEFAULT_BUILD_OPTION, get_build, load_builds
 from pythonbuild.utils import read_json_object
 from tests.support import ROOT
+
+
+class CurationTest(unittest.TestCase):
+    def test_discarded_bytecode_does_not_change_the_build_record(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source"
+            (source / "bin").mkdir(parents=True)
+            (source / "bin/python3").touch()
+            lib = source / "lib/python3.14"
+            lib.mkdir(parents=True)
+            (lib / "module.py").touch()
+            clean = curate_prefix(source, root / "clean")
+            (lib / "__pycache__").mkdir()
+            (lib / "__pycache__/module.pyc").touch()
+            cached = curate_prefix(source, root / "cached")
+            self.assertEqual(clean, cached)
+            self.assertFalse(list((root / "cached").rglob("__pycache__")))
+            (lib / "unexpected.pyc").touch()
+            with self.assertRaisesRegex(RuntimeError, "bytecode survived"):
+                curate_prefix(source, root / "stray")
 
 
 class BuildTableTest(unittest.TestCase):

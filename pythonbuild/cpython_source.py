@@ -241,7 +241,8 @@ def curate_prefix(source: Path, destination: Path) -> dict[str, Any]:
         "schema_version": 1,
         "kept": kept,
         "dropped_from_bin": dropped_binaries,
-        "bytecode_caches_removed": len(caches),
+        # Host Python settings affect the number of discarded caches.
+        "bytecode_excluded": True,
         "rationale": (
             "the dependency command-line tools are not what CPython links, and some of "
             "them are the GPLv2 scripts this project's licensing position depends on not "
